@@ -1,0 +1,4 @@
+Setting,Value,What it does
+Your name,Jordan Rivera (sample),Sender name on every email.
+Goal,Book a first call with commercial property decision-makers about roof inspections and maintenance.,One sentence: what you want from these emails. The AI reads this.
+Subject line,Roofs at {company},Tokens: {first} {company} {title} {segment}

@@ -1,0 +1,24 @@
+Start Here
+Outreach Engine
+"Personal cold emails at volume: written in advance, sent in small batches inside Gmail's limits, with automatic follow-ups."
+
+Set up (about 30 minutes)
+"1. Outreach > Set up or repair the sheet. Google asks for permission. If it says ""Google hasn't verified this app"", click Advanced > Go to Outreach Engine: this is your own copy, running in your own account."
+"2. Settings: fill in Your name, Goal and Subject line. The sending numbers have safe defaults."
+"3. Outreach > Load a playbook, then edit Email Blocks and Segments. Replace every [bracketed] part with your own words: emails with brackets left are held, never sent."
+"4. Choose your AI in Settings > AI provider: Gemini (free key from aistudio.google.com), OpenAI or Anthropic (paid key), or Prompt pack (any chatbot, copy and paste, no key). Claude users can use the Outreach Engine skill instead. Then Outreach > Set AI key."
+"5. Contacts: paste your contacts. Needed: First name, Company, and either an Email or the company's Domain in Companies (the engine then guesses and tests the address). Fill any context columns you can: more context, better emails."
+"6. Outreach > Research contacts with little context (optional), then Outreach > Write personal lines."
+"7. Read a few Email previews and the Why held column, then Outreach > Turn on autopilot. Test mode sends everything to you first. Set Test mode to No when you are happy."
+
+Day to day
+"Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard shows today's sends, what is due and when the list will finish."
+
+How it protects your inbox
+"- Small batches across your send window, weekdays only, with a warm-up for new mailboxes."
+- Always keeps room for follow-ups (Follow-up reserve in Settings).
+"- Guessed addresses: one test email per company first; on a bounce it tries the next pattern, and parks the company after 3."
+- Pauses first emails if too many known addresses bounce in a day.
+
+"Disclaimer: you are responsible for how you use this tool, including the anti-spam and privacy laws where you and your contacts are (for example CASL in Canada, CAN-SPAM in the US, GDPR in the EU). Use at your own risk."
+Version 1.0.0

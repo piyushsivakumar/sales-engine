@@ -1,0 +1,4 @@
+When,Contact ID,Type,Detail
+2026-01-02 09:12,C0002,sent,First email to Daniel Okafor (sample)
+2026-01-05 09:30,C0001,research,Added Recent trigger
+2026-01-05 09:31,C0003,pattern-retry,Bounce at tremblayholdings.example; trying next pattern

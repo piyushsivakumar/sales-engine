@@ -1,0 +1,4 @@
+Company,Domain,Website,Email pattern,Pattern status,Patterns tried,Mail server,Notes
+Lakeview Properties,lakeviewproperties.example,https://lakeviewproperties.example,first.last,Verified,,mx.lakeviewproperties.example,
+Harbourline Offices,harbourline.example,,,Unknown,,,
+Tremblay Holdings,tremblayholdings.example,,flast,Testing,first.last,,First pattern bounced; trying flast

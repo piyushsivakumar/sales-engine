@@ -1,0 +1,22 @@
+Outreach Engine,,"Updated Mon Jan 5, 09:30"
+,,
+Sending,,
+Mode,TEST MODE: every email goes to you,
+Autopilot,On,
+Sent today,12 of 20,"9 first emails, 3 follow-ups"
+Kept for follow-ups each day,10,Unused slots go to first emails late in the window
+Gmail sends left today,88,
+Follow-ups due today,3,
+AI requests today,4 of 200,Gemini
+,,
+Contacts,6,
+   Ready,2,
+   Held,1,
+   Sent,3,
+,,
+Forecast,,
+First emails still to send,3,
+First emails per day (steady),10,Warm-up is on: rising each day
+,,
+Replies by segment,Replied / sent,Reply rate
+   Property Manager,1 / 2,50%
