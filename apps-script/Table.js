@@ -99,3 +99,21 @@ function recentEvents_(hours) {
     .filter(r => r[0] instanceof Date && r[0].getTime() >= cutoff)
     .map(r => ({ when: r[0], cid: r[1], type: String(r[2]), detail: String(r[3]) }));
 }
+/* ---------- Do Not Contact ---------- */
+let DNC_ = null;
+/** The Do Not Contact list, read once per run: [{ email, company }]. Empty if the tab does not exist yet. */
+function dnc_() {
+  if (DNC_) return DNC_;
+  const sh = ss_().getSheetByName(TAB.DNC);
+  if (!sh) return (DNC_ = []);
+  const t = readTable_(TAB.DNC);
+  return (DNC_ = t.recs.map(r => ({ email: r['Email or domain'], company: r['Company'] })).filter(d => String(d.email || d.company || '').trim()));
+}
+/** Adds a row to the Do Not Contact tab (creating the tab if needed) and to this run's list. */
+function addDnc_(email, company, reason) {
+  const ss = ss_();
+  let sh = ss.getSheetByName(TAB.DNC);
+  if (!sh) { sh = ss.insertSheet(TAB.DNC); sh.getRange(1, 1, 1, DNC_COLS.length).setValues([DNC_COLS]); }
+  sh.appendRow([String(email || '').toLowerCase().trim(), company || '', reason || '', today_()]);
+  dnc_().push({ email: String(email || '').toLowerCase().trim(), company: company || '' });
+}

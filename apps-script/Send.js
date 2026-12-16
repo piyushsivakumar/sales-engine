@@ -33,7 +33,7 @@ function windowMins_() {
   return b > a ? [a, b] : [a, a + 180];
 }
 function nowMins_(d) { return Number(fmt_(d, 'H')) * 60 + Number(fmt_(d, 'm')); }
-function isSendDay_(d) { return !!parseDays_(sStr_('Send days'))[Number(fmt_(d, 'u'))]; }
+function isSendDay_(d) { return !!parseDays_(sStr_('Send days'))[Number(fmt_(d, 'u'))] && !isSkipDate_(fmt_(d, 'yyyy-MM-dd'), sStr_('Skip dates')); }
 function inWindow_(d) { const w = windowMins_(), n = nowMins_(d); return isSendDay_(d) && n >= w[0] && n < w[1]; }
 function windowFrac_(d) { const w = windowMins_(); return (nowMins_(d) - w[0]) / (w[1] - w[0]); }
 
@@ -80,7 +80,7 @@ function sendDue_(ct, pb, co) {
   const deadline = Date.now() + 240000;
 
   // 1) follow-ups due
-  const due = ct.recs.filter(r => r['Status'] === 'Sent' && !isReplyYes_(r) && r['Message ID'] &&
+  const due = ct.recs.filter(r => r['Status'] === 'Sent' && !isReplyYes_(r) && r['Message ID'] && !isSuppressed_(r['Email'], r['Company'], dnc_()) &&
       (Number(r['Follow-ups sent']) || 0) < fuCount && dstr_(r['Next follow-up']) && dstr_(r['Next follow-up']) <= today)
     .sort((a, b) => (dstr_(a['Next follow-up']) < dstr_(b['Next follow-up']) ? -1 : 1));
   for (const r of due) {
@@ -142,9 +142,9 @@ function sendFirst_(r, pb) {
     preH = '<p style="color:#888;font-size:12px">TEST MODE: this would have gone to ' + esc_(real) + '</p>';
     subject = '[TEST to ' + real + '] ' + subject; to = me;
   }
-  const opts = { htmlBody: preH + toHtml_(ev.body) + (sig.html ? '<br><br>' + sig.html : '') };
+  const opts = { htmlBody: preH + toHtml_(ev.body) + (sig.html ? '<br><br>' + sig.html : '') + (ev.footer ? '<br><br>' + toHtml_(ev.footer) : '') };
   const name = sStr_('Your name'); if (name) opts.name = name;
-  const msg = GmailApp.createDraft(to, subject, pre + ev.body + (sig.text ? '\n\n' + sig.text : ''), opts).send();
+  const msg = GmailApp.createDraft(to, subject, pre + ev.body + (sig.text ? '\n\n' + sig.text : '') + (ev.footer ? '\n\n' + ev.footer : ''), opts).send();
   const fuCount = fuCount_();
   r['Status'] = 'Sent'; r['Sent at'] = now_(); r['Why held'] = '';
   r['Thread ID'] = msg.getThread().getId(); r['Message ID'] = msg.getId();
@@ -186,7 +186,8 @@ function sendFollowup_(r, fuCount) {
     'MIME-Version: 1.0', 'Content-Type: text/html; charset="UTF-8"',
   ];
   if (mid) headers.push('In-Reply-To: ' + mid, 'References: ' + mid);
-  const html = banner + toHtml_(text) + (sig.html ? '<br><br>' + sig.html : '');
+  const footer = fill_(sStr_('Footer'), r, r['Segment']);
+  const html = banner + toHtml_(text) + (sig.html ? '<br><br>' + sig.html : '') + (footer ? '<br><br>' + toHtml_(footer) : '');
   Gmail.Users.Messages.send({ raw: Utilities.base64EncodeWebSafe(headers.join('\r\n') + '\r\n\r\n' + html, Utilities.Charset.UTF_8), threadId: orig.getThread().getId() }, 'me');
   r['Follow-ups sent'] = n + 1;
   r['Next follow-up'] = addBiz_(today_(), n + 1 < fuCount ? gaps_()[n + 1] : CLOSE_DAYS);
@@ -195,9 +196,6 @@ function sendFollowup_(r, fuCount) {
 }
 
 /* ---------- replies ---------- */
-const AUTO_SUBJ_ = /automatic reply|auto[- ]?reply|autoreply|out of (the )?office|away from (the |my )?office|on (annual |parental |medical )?leave|vacation/i;
-const AUTO_BODY_ = /out of (the )?office|automatic reply|auto[- ]?reply/i;
-
 function processReplies_(ct) {
   const byThread = {};
   ct.recs.forEach(r => { if (r['Thread ID'] && (r['Status'] === 'Sent' || r['Status'] === 'Done')) byThread[String(r['Thread ID'])] = r; });
@@ -212,13 +210,21 @@ function processReplies_(ct) {
       const from = String(m.getFrom() || '').toLowerCase();
       if (from.indexOf(me) !== -1 || /mailer-daemon|postmaster/.test(from)) return;
       seen[id] = Date.now(); changed = true;
-      const subj = m.getSubject() || '', body = (m.getPlainBody() || '').slice(0, 300);
-      if (AUTO_SUBJ_.test(subj) || AUTO_BODY_.test(body)) {
+      const subj = m.getSubject() || '', full = (m.getPlainBody() || '').slice(0, 1500);
+      const kind = classifyReply_(subj, full);
+      if (kind === 'auto-reply') {
         if (!/^auto/i.test(String(r['Reply'] || ''))) {
-          r['Reply'] = 'Auto-reply';
-          r['Next follow-up'] = addBiz_(maxYmd_(today_(), dstr_(r['Next follow-up'])), 3);
-          log_(r['Contact ID'], 'auto-reply', subj.slice(0, 120));
+          // Out of office: if the message says when they are back, follow up then. Otherwise wait 3 business days.
+          const back = parseReturnDate_(subj + '\n' + newText_(full), today_());
+          const next = dstr_(r['Next follow-up']);
+          r['Reply'] = 'Auto-reply' + (back ? ' (back ' + back + ')' : '');
+          r['Next follow-up'] = back ? maxYmd_(back, next) : addBiz_(maxYmd_(today_(), next), 3);
+          log_(r['Contact ID'], 'auto-reply', (back ? 'back ' + back + ' | ' : '') + subj.slice(0, 120));
         }
+      } else if (kind === 'unsubscribe') {
+        r['Reply'] = 'Unsubscribed'; r['Status'] = 'Unsubscribed'; r['Why held'] = ''; r['Last update'] = now_();
+        addDnc_(r['Email'], r['Company'], 'Asked to stop (reply on ' + today_() + ')');
+        log_(r['Contact ID'], 'unsubscribe', subj.slice(0, 120));
       } else {
         r['Reply'] = 'Yes'; r['Status'] = 'Replied'; r['Why held'] = ''; r['Last update'] = now_();
         log_(r['Contact ID'], 'reply', subj.slice(0, 120));

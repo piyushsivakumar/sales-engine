@@ -80,11 +80,11 @@ function syncColumns_() {
 
 function setupSheet() {
   const ss = ss_();
-  const order = [TAB.START, TAB.DASH, TAB.CONTACTS, TAB.COMPANIES, TAB.BLOCKS, TAB.SEGMENTS, TAB.RECIPE, TAB.SETTINGS, TAB.LOG];
+  const order = [TAB.START, TAB.DASH, TAB.CONTACTS, TAB.COMPANIES, TAB.BLOCKS, TAB.SEGMENTS, TAB.RECIPE, TAB.SETTINGS, TAB.DNC, TAB.LOG];
   const cols = {};
   cols[TAB.CONTACTS] = CONTACT_COLS; cols[TAB.COMPANIES] = COMPANY_COLS; cols[TAB.BLOCKS] = BLOCK_COLS;
   cols[TAB.SEGMENTS] = ['Segment', 'Title keywords']; cols[TAB.RECIPE] = RECIPE_COLS;
-  cols[TAB.SETTINGS] = ['Setting', 'Value', 'What it does']; cols[TAB.LOG] = LOG_COLS;
+  cols[TAB.SETTINGS] = ['Setting', 'Value', 'What it does']; cols[TAB.DNC] = DNC_COLS; cols[TAB.LOG] = LOG_COLS;
   order.forEach(n => {
     const sh = ss.getSheetByName(n) || ss.insertSheet(n);
     const c = cols[n]; if (!c) return;
@@ -117,7 +117,7 @@ function colOf_(sh, name) { return headers_(sh).indexOf(name) + 1; }
 function formatAll_() {
   const ss = ss_(), ink = '#06222e';
   const listRule = (vals) => SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build();
-  [TAB.CONTACTS, TAB.COMPANIES, TAB.BLOCKS, TAB.SEGMENTS, TAB.RECIPE, TAB.SETTINGS, TAB.LOG].forEach(n => {
+  [TAB.CONTACTS, TAB.COMPANIES, TAB.BLOCKS, TAB.SEGMENTS, TAB.RECIPE, TAB.SETTINGS, TAB.DNC, TAB.LOG].forEach(n => {
     const sh = ss.getSheetByName(n); if (!sh) return;
     const lc = Math.max(1, headers_(sh).length);
     sh.setFrozenRows(1);
@@ -132,7 +132,7 @@ function formatAll_() {
       const rg = ct.getRange(2, stc, max - 1, 1);
       const rule = (t, bg, fg) => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(t).setBackground(bg).setFontColor(fg).setRanges([rg]).build();
       ct.setConditionalFormatRules([rule('Ready', '#d9f4ea', '#0b6b4f'), rule('Held', '#ffe3ee', '#b0124f'), rule('Sent', '#e6f1fb', '#0c447c'),
-        rule('Replied', '#c0dd97', '#27500a'), rule('Bounced', '#fcebeb', '#791f1f'), rule('Parked', '#f1efe8', '#444441'), rule('Waiting on test', '#faeeda', '#633806')]);
+        rule('Replied', '#c0dd97', '#27500a'), rule('Bounced', '#fcebeb', '#791f1f'), rule('Unsubscribed', '#f1efe8', '#791f1f'), rule('Parked', '#f1efe8', '#444441'), rule('Waiting on test', '#faeeda', '#633806')]);
     }
     const ap = colOf_(ct, 'Approved'); if (ap) ct.getRange(2, ap, max - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Y', 'N'], true).setAllowInvalid(true).build());
     const so = colOf_(ct, 'Segment override'), sg = ss.getSheetByName(TAB.SEGMENTS);
@@ -185,7 +185,7 @@ function writeStartHere_() {
     '',
     'Set up (about 30 minutes)',
     '1. Outreach > Set up or repair the sheet. Google asks for permission. If it says "Google hasn\'t verified this app", click Advanced > Go to Outreach Engine: this is your own copy, running in your own account.',
-    '2. Settings: fill in Your name, Goal and Subject line. The sending numbers have safe defaults.',
+    '2. Settings: fill in Your name, Goal, Subject line and Footer (your company name, mailing address and an opt-out line: emails are held until the footer has them). The sending numbers have safe defaults.',
     '3. Outreach > Load a playbook, then edit Email Blocks and Segments. Replace every [bracketed] part with your own words: emails with brackets left are held, never sent.',
     '4. Choose your AI in Settings > AI provider: Gemini (free key from aistudio.google.com), OpenAI or Anthropic (paid key), or Prompt pack (any chatbot, copy and paste, no key). Claude users can use the Outreach Engine skill instead. Then Outreach > Set AI key.',
     '5. Contacts: paste your contacts. Needed: First name, Company, and either an Email or the company\'s Domain in Companies (the engine then guesses and tests the address). Fill any context columns you can: more context, better emails.',
@@ -193,13 +193,15 @@ function writeStartHere_() {
     '7. Read a few Email previews and the Why held column, then Outreach > Turn on autopilot. Test mode sends everything to you first. Set Test mode to No when you are happy.',
     '',
     'Day to day',
-    'Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard shows today\'s sends, what is due and when the list will finish.',
+    'Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard shows today\'s sends, what is due and when the list will finish. Anyone who replies asking to stop is added to the Do Not Contact tab and never emailed again; add addresses, @domains or company names there yourself too.',
     '',
     'How it protects your inbox',
     '- Small batches across your send window, weekdays only, with a warm-up for new mailboxes.',
     '- Always keeps room for follow-ups (Follow-up reserve in Settings).',
     '- Guessed addresses: one test email per company first; on a bounce it tries the next pattern, and parks the company after 3.',
     '- Pauses first emails if too many known addresses bounce in a day.',
+    '- Holds any email that is too long, has too many links, or has no footer. Never sends on the dates in Settings > Skip dates.',
+    '- An out-of-office reply that says when the person is back moves the follow-up to that day.',
     '',
     'Disclaimer: you are responsible for how you use this tool, including the anti-spam and privacy laws where you and your contacts are (for example CASL in Canada, CAN-SPAM in the US, GDPR in the EU). Use at your own risk.',
     'Version ' + APP_VERSION,

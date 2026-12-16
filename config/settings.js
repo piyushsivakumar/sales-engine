@@ -10,6 +10,7 @@ const CLIENT_SETTINGS = {
   // --- SENDER ---
   'Your name': '',            // CHANGE ME: sender name on every email, e.g. 'Jordan Rivera'
   'Signature': '',            // CHANGE ME (optional): blank uses the Gmail signature of the sending account
+  'Footer': '',               // CHANGE ME: company name, mailing address and an opt-out line, e.g. 'Acme Ltd, 12 King St, Toronto ON. Not relevant? Reply "stop" and I will not email you again.'
 
   // --- WHAT THE EMAILS ARE FOR ---
   'Goal': '',                 // CHANGE ME: one sentence on what you want from these emails. The AI reads this.
@@ -19,6 +20,9 @@ const CLIENT_SETTINGS = {
   'Follow-up 1 text': 'Hi {first}, bumping this in case it got buried.',
   'Follow-up 2 text': '',     // blank = reuse follow-up 1
   'Follow-up 3 text': '',     // blank = reuse follow-up 1
+
+  // --- SENDING CALENDAR ---
+  'Skip dates': '',           // CHANGE ME (optional): days not to send, e.g. '2026-12-25, 2027-01-01, 2027-07-01..2027-07-05'
 
   // --- TONE RULES ---
   'Tone and voice': 'Plain, warm, short sentences. No hype.',

@@ -30,7 +30,7 @@ function runEngine() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return;
   try {
-    SET_ = null;
+    SET_ = null; DNC_ = null;
     syncColumns_();
     const pb = loadPlaybook_(), co = readCompanies_(), ct = readTable_(TAB.CONTACTS);
     processBounces_(ct, co);
@@ -51,7 +51,7 @@ function runEngine() {
 }
 
 function refreshAll_(noNetwork) {
-  SET_ = null;
+  SET_ = null; DNC_ = null;
   syncColumns_();
   const pb = loadPlaybook_(), co = readCompanies_(), ct = readTable_(TAB.CONTACTS);
   assignIds_(ct);
@@ -103,8 +103,8 @@ function previewSelected() {
   const pb = loadPlaybook_(), ct = readTable_(TAB.CONTACTS);
   const r = ct.recs.find(x => x._row === row); if (!r) return;
   const ev = evaluate_(r, pb), sig = signature_(), me = Session.getEffectiveUser().getEmail();
-  GmailApp.sendEmail(me, '[PREVIEW] ' + ev.subject, ev.body + (sig.text ? '\n\n' + sig.text : ''), {
-    htmlBody: '<p style="color:#888">Preview of the email to ' + esc_(r['Email']) + (ev.why.length ? '. Held: ' + esc_(ev.why.join('; ')) : '') + '</p>' + toHtml_(ev.body) + (sig.html ? '<br><br>' + sig.html : ''),
+  GmailApp.sendEmail(me, '[PREVIEW] ' + ev.subject, ev.body + (sig.text ? '\n\n' + sig.text : '') + (ev.footer ? '\n\n' + ev.footer : ''), {
+    htmlBody: '<p style="color:#888">Preview of the email to ' + esc_(r['Email']) + (ev.why.length ? '. Held: ' + esc_(ev.why.join('; ')) : '') + '</p>' + toHtml_(ev.body) + (sig.html ? '<br><br>' + sig.html : '') + (ev.footer ? '<br><br>' + toHtml_(ev.footer) : ''),
   });
   SpreadsheetApp.getActive().toast('Preview sent to ' + me, 'Outreach', 5);
 }
@@ -171,7 +171,7 @@ function updateDashboard_() {
     ['', '', ''],
     ['Contacts', recs.length, ''],
   ];
-  ['Ready', 'New', 'Held', 'Waiting on test', 'Sent', 'Replied', 'Done', 'Bounced', 'Parked'].forEach(s => rows.push(['   ' + s, count[s] || 0, '']));
+  ['Ready', 'New', 'Held', 'Waiting on test', 'Sent', 'Replied', 'Done', 'Bounced', 'Unsubscribed', 'Parked'].forEach(s => rows.push(['   ' + s, count[s] || 0, '']));
   rows.push(['', '', ''], ['Forecast', '', ''],
     ['First emails still to send', left, ''],
     ['First emails per day (steady)', perDay, eff < sNum_('Daily send budget') ? 'Warm-up is on: rising each day' : ''],

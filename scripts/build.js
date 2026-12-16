@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const FILES = [
   'config/settings.js', 'config/presets.js',
-  'apps-script/Config.js', 'apps-script/Table.js', 'apps-script/Emails.js', 'apps-script/Compose.js',
+  'apps-script/Config.js', 'apps-script/Logic.js', 'apps-script/Table.js', 'apps-script/Emails.js', 'apps-script/Compose.js',
   'apps-script/AI.js', 'apps-script/Research.js', 'apps-script/Send.js', 'apps-script/Setup.js', 'apps-script/Engine.js',
 ];
 

@@ -7,11 +7,11 @@
  *             Research Recipe, Settings text fields, and the context columns on each contact.
  * The code never makes judgement calls; the AI never does repetitive work by hand.
  */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 const TAB = {
   START: 'Start Here', DASH: 'Dashboard', CONTACTS: 'Contacts', COMPANIES: 'Companies',
-  BLOCKS: 'Email Blocks', SEGMENTS: 'Segments', RECIPE: 'Research Recipe', SETTINGS: 'Settings', LOG: 'Event Log',
+  BLOCKS: 'Email Blocks', SEGMENTS: 'Segments', RECIPE: 'Research Recipe', SETTINGS: 'Settings', DNC: 'Do Not Contact', LOG: 'Event Log',
 };
 
 const CONTEXT_FIELDS = ['Company blurb', 'LinkedIn headline', 'Recent trigger', 'Common ground', 'Notes'];
@@ -27,6 +27,7 @@ const CONTACT_COLS = ['Contact ID', 'Status', 'Why held', 'First name', 'Last na
 const COMPANY_COLS = ['Company', 'Domain', 'Website', 'Email pattern', 'Pattern status', 'Patterns tried', 'Mail server', 'Notes'];
 const BLOCK_COLS = ['Order', 'Block', 'Source', 'Fixed text', 'AI instruction', 'Max words', 'Min score'];
 const RECIPE_COLS = ['Step', 'Type', 'What to look at', 'Fills field', 'Keywords'];
+const DNC_COLS = ['Email or domain', 'Company', 'Reason', 'Added'];
 const LOG_COLS = ['When', 'Contact ID', 'Type', 'Detail'];
 
 // [Setting, default, what it does, allowed values]
@@ -37,6 +38,10 @@ const SETTINGS_DEF = [
   ['Tone and voice', '', 'How the AI should sound.'],
   ['Phrases to avoid', '', 'The AI never uses these.'],
   ['Subject line', '', 'Tokens: {first} {company} {title} {segment}'],
+  ['Footer', '', 'Added under your signature on every email and follow-up: company name, mailing address and an opt-out line. Tokens work.'],
+  ['Require footer', 'Yes', 'Yes = emails are held until the Footer has an opt-out line and a mailing address.', ['Yes', 'No']],
+  ['Max words per email', 120, 'Emails longer than this are held. 0 = no limit. The footer and signature are not counted.'],
+  ['Max links per email', 2, 'Emails with more links (body and footer) are held. 0 = no limit.'],
   ['Follow-ups to send', 1, '0 to 3. Sent in the same thread, only if there is no reply.'],
   ['Follow-up gaps (business days)', '5, 7, 10', 'Business days before follow-up 1, 2 and 3.'],
   ['Follow-up 1 text', '', 'Tokens work here too.'],
@@ -47,6 +52,7 @@ const SETTINGS_DEF = [
   ['Follow-up reserve minimum', 10, 'At least this many slots a day stay free for follow-ups.'],
   ['First emails per day', '', 'Blank = as many as the budget allows. A number keeps volume flat.'],
   ['Max emails per company per day', 2, 'Stops one company getting a wave of emails.'],
+  ['Skip dates', '', 'Days the engine will not send: holidays, closures. e.g. 2026-12-25, 2027-01-01 or a range 2027-07-01..2027-07-05.'],
   ['Send days', 'Mon-Fri', 'e.g. Mon-Fri or Mon,Tue,Thu'],
   ['Send window start', '08:00', '24-hour time in this sheet\'s time zone (File > Settings).'],
   ['Send window end', '11:00', 'Emails are spread across the window in batches.'],

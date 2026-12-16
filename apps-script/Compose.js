@@ -101,8 +101,11 @@ function evaluate_(rec, pb) {
   const subject = fill_(pb.subject, rec, seg);
   const body = parts.join('\n\n');
   if (!subject) why.push('Subject line is empty (Settings)');
-  if (/\[[^\]]*\]|\{[^}]*\}/.test(subject + '\n' + body)) why.push('A [placeholder] or {token} is still in the email: edit Email Blocks or Segments');
-  return { seg, why, subject, body, pending, score: scored ? minScore : '' };
+  const footer = fill_(sStr_('Footer'), rec, seg);
+  if (/\[[^\]]*\]|\{[^}]*\}/.test(subject + '\n' + body + '\n' + footer)) why.push('A [placeholder] or {token} is still in the email: edit Email Blocks, Segments or the Footer');
+  emailProblems_(body, footer, { maxWords: sNum_('Max words per email'), maxLinks: sNum_('Max links per email'), requireFooter: sYes_('Require footer') }).forEach(p => why.push(p));
+  if (isSuppressed_(rec['Email'], rec['Company'], dnc_())) why.push('On the Do Not Contact list');
+  return { seg, why, subject, body, footer, pending, score: scored ? minScore : '' };
 }
 
 /** Recalculates status, reason and preview for every contact that has not been sent yet. */
@@ -114,6 +117,7 @@ function refreshContacts_(ct, pb, co) {
     const st = String(r['Status'] || '').trim();
     if (st === 'Sent') {
       const n = Number(r['Follow-ups sent']) || 0, next = dstr_(r['Next follow-up']);
+      if (isSuppressed_(r['Email'], r['Company'], dnc_())) { r['Status'] = 'Done'; r['Why held'] = 'On the Do Not Contact list: follow-ups stopped'; log_(r['Contact ID'], 'done', 'Added to Do Not Contact'); return; }
       if (n >= fuCount && next && next <= today) { r['Status'] = 'Done'; r['Why held'] = ''; log_(r['Contact ID'], 'done', 'No reply after ' + n + ' follow-up(s)'); }
       return;
     }
@@ -131,7 +135,7 @@ function refreshContacts_(ct, pb, co) {
     }
     r['Segment'] = ev.seg;
     r['Score'] = ev.score;
-    r['Email preview'] = 'Subject: ' + ev.subject + '\n\n' + ev.body;
+    r['Email preview'] = 'Subject: ' + ev.subject + '\n\n' + ev.body + (ev.footer ? '\n\n' + ev.footer : '');
     let status = ev.why.length ? 'Held' : ev.pending ? 'New' : 'Ready';
     if (status === 'Ready' && approval && !isYes_(r['Approved'])) { status = 'Held'; ev.why.push('Waiting for your approval: type Y in Approved'); }
     if (status === 'Ready' && !test && r['Email source'] === 'Guess' && comp && comp['Pattern status'] === 'Testing') status = 'Waiting on test';
