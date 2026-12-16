@@ -1,0 +1,27 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+client_secret*.json
+token*.json
+.clasprc.json
+
+# Each client's own Apps Script link (copy .clasp.json.example to .clasp.json)
+.clasp.json
+apps-script/.clasp.json
+
+# Real contacts and exports: never commit. Sample layouts live in sheet-template/ with invented rows only.
+data/
+export/
+results/
+*.xlsx
+
+# Build output (run `npm run build`)
+dist/
+
+# Tooling
+node_modules/
+.DS_Store
