@@ -112,11 +112,27 @@ before every first email and every follow-up.
 ## Upgrading a sheet that already runs an older version
 
 Version 1.1.0 added the Do Not Contact tab, the Footer, the email limits and Skip dates. Version 1.2.0 added the
-Issues tab and the daily check. Version 1.3.0 added A/B variants (the Variant column and Subject line B). Version 1.4.0 added the
-company limit settings (off until you set them). In the live sheet: paste the
-new `dist/Code.gs`, reload, then run **Outreach > 1. Set up or repair the sheet** once. That adds the new tab and
-the new Settings rows (and the Issues tab) without touching your contacts or playbook. **Require footer** defaults to Yes, so until you
-fill in the Footer setting every email shows "Footer is empty" in Why held. Set it to No only if you have a reason to.
+Issues tab and the daily check. Version 1.3.0 added A/B variants (the Variant column and Subject line B). Version 1.4.0
+added the company limit settings (off until you set them).
+
+Before you start:
+1. **Make a backup copy.** In the sheet: File > Make a copy. The copy brings its own Apps Script with it.
+2. **Turn autopilot off:** Outreach > Turn off autopilot. Turn it back on at the end.
+3. **Note your Settings** if you want a record. They are not overwritten, but it is good to have them.
+
+Then:
+4. `npm run build`, then in the sheet: Extensions > Apps Script.
+5. **Delete the old files.** A sheet made from the original template has several files (AI, Compose, Config, Emails,
+   Engine, Research, Send, Setup, Table). The new build is a single file, so if you leave the old ones in place both
+   define the same names and the script stops with "has already been declared". Delete every old file, keep one
+   `Code.gs`, and paste all of `dist/Code.gs` into it. Save. (The manifest is unchanged, so leave `appsscript.json` alone.)
+6. Reload the sheet, then run **Outreach > 1. Set up or repair the sheet** once. It adds the new tabs, columns and
+   Settings rows and leaves your contacts and playbook alone.
+7. **Fill in the Footer setting.** **Require footer** defaults to Yes, so until the Footer has your company name,
+   mailing address and an opt-out line, every email shows "Footer is empty" in Why held and none is sent. Also look at
+   Why held for emails that are now over **Max words per email** (120) or **Max links per email** (2).
+8. Run **Outreach > Check the sheet for problems**, read the Issues tab, then turn autopilot back on. Keep Test mode on
+   for the first run.
 
 ## Changing a client's setup later
 
