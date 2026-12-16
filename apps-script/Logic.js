@@ -364,3 +364,22 @@ function statsBy_(recs, field, blankLabel) {
   });
   return out;
 }
+
+/* ---------- company cap over a rolling window ---------- */
+/**
+ * First emails already sent to each company in the last windowDays calendar days (today included).
+ * Counts every contact with a Sent at date, whatever their status now. Returns { companyKey: count }.
+ */
+function companyRecentCounts_(recs, todayYmd, windowDays) {
+  const out = {}, today = ymdToUTC_(todayYmd);
+  (recs || []).forEach(r => {
+    const d = dstr_(r['Sent at']); if (!d) return;
+    const age = Math.round((today - ymdToUTC_(d)) / 86400000);
+    if (age < 0 || age >= windowDays) return;
+    const k = key_(r['Company']); if (k) out[k] = (out[k] || 0) + 1;
+  });
+  return out;
+}
+
+/** True when one more first email to this company is allowed. limit 0 = no cap. */
+function companyCapOk_(countSoFar, limit) { return !(limit > 0) || countSoFar < limit; }

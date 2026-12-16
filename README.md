@@ -95,6 +95,10 @@ before every first email and every follow-up.
 
 - Small batches across the send window, weekdays only, with a warm-up for new mailboxes.
 - Always keeps room for follow-ups (the Follow-up reserve settings).
+- Optional company limit: **Max first emails per company in window** and **Company window (days)** in Settings cap how
+  many first emails one company gets in any rolling stretch, however many contacts it has (for example 3 in 14 days).
+  It is off by default (0). Contacts over the limit stay Ready and go out as soon as the window moves on; the Dashboard
+  shows how many are waiting. This sits on top of the per-day limit (Max emails per company per day).
 - Guessed addresses: one test email per company first. On a bounce it tries the next pattern and parks the company
   after 3.
 - Pauses first emails if too many known addresses bounce in a day.
@@ -108,7 +112,8 @@ before every first email and every follow-up.
 ## Upgrading a sheet that already runs an older version
 
 Version 1.1.0 added the Do Not Contact tab, the Footer, the email limits and Skip dates. Version 1.2.0 added the
-Issues tab and the daily check. Version 1.3.0 added A/B variants (the Variant column and Subject line B). In the live sheet: paste the
+Issues tab and the daily check. Version 1.3.0 added A/B variants (the Variant column and Subject line B). Version 1.4.0 added the
+company limit settings (off until you set them). In the live sheet: paste the
 new `dist/Code.gs`, reload, then run **Outreach > 1. Set up or repair the sheet** once. That adds the new tab and
 the new Settings rows (and the Issues tab) without touching your contacts or playbook. **Require footer** defaults to Yes, so until you
 fill in the Footer setting every email shows "Footer is empty" in Why held. Set it to No only if you have a reason to.

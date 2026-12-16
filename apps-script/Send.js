@@ -75,12 +75,15 @@ function sendDue_(ct, pb, co) {
   const perCo = Math.max(1, Math.round(sNum_('Max emails per company per day')));
   const coToday = {};
   ct.recs.forEach(r => { if (r['Sent at'] && dstr_(r['Sent at']) === today) { const k = key_(r['Company']); coToday[k] = (coToday[k] || 0) + 1; } });
+  const capLimit = Math.max(0, Math.round(sNum_('Max first emails per company in window')));
+  const coRecent = companyRecentCounts_(ct.recs, today, Math.max(1, Math.round(sNum_('Company window (days)'))));
   const testing = {};
   co.t.recs.forEach(x => { if (x['Pattern status'] === 'Testing') testing[key_(x['Company'])] = 1; });
   for (const r of ct.recs.filter(x => x['Status'] === 'Ready')) {
     if (room <= 0 || c.first >= firstCap || Date.now() > deadline) break;
     const k = key_(r['Company']);
     if ((coToday[k] || 0) >= perCo) continue;
+    if (!companyCapOk_(coRecent[k] || 0, capLimit)) continue; // waits, stays Ready
     let madeTest = false;
     if (!test && r['Email source'] === 'Guess') {
       const comp = co.get(r['Company']);
@@ -90,7 +93,7 @@ function sendDue_(ct, pb, co) {
     let ok = false;
     try { ok = sendFirst_(r, pb); }
     catch (e) { r['Status'] = 'Held'; r['Why held'] = 'Send failed: ' + e.message; log_(r['Contact ID'], 'error', 'send: ' + e.message); }
-    if (ok) { c.total++; c.first++; room--; coToday[k] = (coToday[k] || 0) + 1; saveCounters_(c); }
+    if (ok) { c.total++; c.first++; room--; coToday[k] = (coToday[k] || 0) + 1; coRecent[k] = (coRecent[k] || 0) + 1; saveCounters_(c); }
     else if (madeTest) { const comp = co.get(r['Company']); comp['Pattern status'] = 'Unknown'; r['Email source'] = 'Guess'; delete testing[k]; }
   }
   saveCounters_(c);

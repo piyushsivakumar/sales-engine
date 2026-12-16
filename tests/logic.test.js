@@ -22,7 +22,7 @@ function env(todayYmd) {
   vm.createContext(box);
   // "today" is fixed so date rules are repeatable: new Date() inside the engine returns noon UTC on todayYmd.
   box.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(todayYmd + 'T12:00:00Z'); } };
-  vm.runInContext(build() + '\n;this.X = { TAB, SETTINGS_DEF, evaluate_, processReplies_, refreshContacts_, isSuppressed_, classifyReply_, emailProblems_, isSkipDate_, parseReturnDate_, isSendDay_, newText_, buildEmail_, domainOf_, classifyBounce_, parseDays_, classify_, scoreLine_, breakerTripped_, dailyBudget_, followUpReserve_, spreadTarget_, firstEmailCap_, addBiz_, bizBetween_, findProblems_, checkIntegrity_, integrityText_, updateDashboard_, variantsOf_, blockApplies_, pickVariant_, statsBy_ };', box);
+  vm.runInContext(build() + '\n;this.X = { TAB, SETTINGS_DEF, evaluate_, processReplies_, refreshContacts_, isSuppressed_, classifyReply_, emailProblems_, isSkipDate_, parseReturnDate_, isSendDay_, newText_, buildEmail_, domainOf_, classifyBounce_, parseDays_, classify_, scoreLine_, breakerTripped_, dailyBudget_, followUpReserve_, spreadTarget_, firstEmailCap_, addBiz_, bizBetween_, findProblems_, checkIntegrity_, integrityText_, updateDashboard_, sendDue_, companyRecentCounts_, companyCapOk_, variantsOf_, blockApplies_, pickVariant_, statsBy_ };', box);
   // A fake spreadsheet: only what the code touches on these paths.
   box.SpreadsheetApp.getActive = () => ({
     getSpreadsheetTimeZone: () => 'UTC',
@@ -486,6 +486,86 @@ test('the Dashboard leaves out the variant block when no test has run', () => {
   w.box.MailApp.getRemainingDailyQuota = () => 90; w.box.ScriptApp = { getProjectTriggers: () => [] };
   vm.runInContext('updateDashboard_()', w.box);
   assert.ok(!/variant/i.test(w.tabs['Dashboard'].grid.map(r => r.join(' ')).join('\n')));
+});
+
+/* ---------- 9. company cap over a rolling window ---------- */
+test('recent first emails per company: inside the window only, today included', () => {
+  const recs = [
+    { Company: 'Acme', 'Sent at': '2026-12-15' },   // today: age 0
+    { Company: 'ACME Inc', 'Sent at': '2026-12-08' }, // 7 days ago: normalised name differs from "Acme", counted separately
+    { Company: 'Acme', 'Sent at': '2026-12-02' },   // 13 days ago: inside a 14-day window
+    { Company: 'Acme', 'Sent at': '2026-12-01' },   // 14 days ago: outside (window is 0..13 days ago)
+    { Company: 'Acme', 'Sent at': '' },             // never sent
+    { Company: 'Zeta', 'Sent at': '2026-12-14' },
+    { Company: 'Acme', 'Sent at': '2026-12-20' },   // in the future: ignored
+  ];
+  const c = X.companyRecentCounts_(recs, '2026-12-15', 14);
+  assert.strictEqual(c.acme, 2);
+  assert.strictEqual(c.zeta, 1);
+  assert.strictEqual(X.companyRecentCounts_(recs, '2026-12-15', 1).acme, 1);     // a 1-day window is just today
+  assert.strictEqual(j(X.companyRecentCounts_([], '2026-12-15', 14)), '{}');
+});
+test('company cap: 0 means no cap, otherwise strictly below the limit', () => {
+  assert.strictEqual(X.companyCapOk_(99, 0), true);
+  assert.strictEqual(X.companyCapOk_(2, 3), true);
+  assert.strictEqual(X.companyCapOk_(3, 3), false);
+});
+// sendDue_ against a fake Gmail: who actually goes out?
+function sendWorld(limit, contacts) {
+  const w = env('2026-12-15');
+  w.setSettings({ 'Require footer': 'No', 'Send window start': '00:00', 'Send window end': '23:59', 'Max first emails per company in window': limit, 'Company window (days)': 14, 'Subject line': 'Hi', 'Warm-up': 'No', 'Daily send budget': 100 });
+  const sent = [];
+  w.box.GmailApp.createDraft = (to, subject) => ({ send: () => { sent.push(to); return { getThread: () => ({ getId: () => 'T' + sent.length }), getId: () => 'M' + sent.length }; } });
+  w.box.MailApp.getRemainingDailyQuota = () => 100;
+  const mk = (id, co, extra) => Object.assign({ _row: Number(id.slice(1)) + 1, 'Contact ID': id, 'First name': id, 'Company': co, 'Title': 'Manager', 'Email': id.toLowerCase() + '@' + co.toLowerCase() + '.example', 'Email source': 'Provided', 'Status': 'Ready' }, extra);
+  w.ct = { recs: contacts(mk) };
+  w.box.__ct = w.ct; w.box.__co = { t: { recs: [] }, get: () => null };
+  w.box.__pb = { segs: [{ name: 'S', kws: ['manager'], text: {} }], blocks: [{ name: 'Greeting', src: 'fixed', text: 'Hi {first},', variant: '' }], subject: 'Hi', variants: [] };
+  w.sent = sent; w.run = () => vm.runInContext('sendDue_(__ct, __pb, __co)', w.box);
+  return w;
+}
+const acmeHistory = mk => [
+  mk('C1', 'Acme', { Status: 'Sent', 'Sent at': '2026-12-08', 'Message ID': 'm1', 'Thread ID': 't1', 'Follow-ups sent': 0, 'Next follow-up': '2026-12-20' }),
+  mk('C2', 'Acme', { Status: 'Sent', 'Sent at': '2026-12-10', 'Message ID': 'm2', 'Thread ID': 't2', 'Follow-ups sent': 0, 'Next follow-up': '2026-12-22' }),
+  mk('C3', 'Acme', { Status: 'Sent', 'Sent at': '2026-11-20', 'Message ID': 'm3', 'Thread ID': 't3', 'Follow-ups sent': 0, 'Next follow-up': '2026-12-30' }), // long ago: outside the window
+  mk('C4', 'Acme'), mk('C5', 'Zeta'),
+];
+test('with a limit of 2 per 14 days, a company that is full waits and others still send', () => {
+  const w = sendWorld(2, acmeHistory); w.run();
+  const byId = id => w.ct.recs.find(r => r['Contact ID'] === id);
+  assert.strictEqual(byId('C4').Status, 'Ready');           // Acme already has 2 in the window: waits
+  assert.strictEqual(byId('C5').Status, 'Sent');            // Zeta is unaffected
+  assert.strictEqual(w.sent.length, 1);
+});
+test('with a limit of 3, the one-long-ago email does not count and Acme can still send once', () => {
+  const w = sendWorld(3, acmeHistory); w.run();
+  assert.strictEqual(w.ct.recs.find(r => r['Contact ID'] === 'C4').Status, 'Sent');
+  assert.strictEqual(w.sent.length, 2);
+});
+test('with no company limit (0), Acme sends too', () => {
+  const w = sendWorld(0, acmeHistory); w.run();
+  assert.strictEqual(w.sent.length, 2);
+});
+test('the limit also holds within one run: 5 ready contacts at one company, limit 2', () => {
+  const w = sendWorld(2, mk => [1, 2, 3, 4, 5].map(n => mk('C' + n, 'Acme'))); w.run();
+  assert.strictEqual(w.sent.length, 2);
+  assert.strictEqual(w.ct.recs.filter(r => r.Status === 'Ready').length, 3);
+});
+test('the Dashboard counts contacts waiting on the company limit, and hides the row when there is no limit', () => {
+  const dash = limit => {
+    const w = workbook([]);
+    w.tabs['Settings'] = fakeSheet([['Setting', 'Value', 'What it does'], ['Max first emails per company in window', limit, ''], ['Company window (days)', 14, '']]);
+    w.tabs['Contacts'] = fakeSheet([['Contact ID', 'Email', 'Company', 'Status', 'Sent at']].concat([
+      ['C1', 'a@x.example', 'Acme', 'Sent', '2026-12-10'], ['C2', 'b@x.example', 'Acme', 'Sent', '2026-12-12'],
+      ['C3', 'c@x.example', 'Acme', 'Ready', ''], ['C4', 'd@x.example', 'Acme', 'Ready', ''], ['C5', 'e@x.example', 'Zeta', 'Ready', ''],
+    ]));
+    w.tabs['Dashboard'] = fakeSheet([]);
+    w.box.MailApp.getRemainingDailyQuota = () => 90; w.box.ScriptApp = { getProjectTriggers: () => [] };
+    vm.runInContext('updateDashboard_()', w.box);
+    return w.tabs['Dashboard'].grid.map(r => r.join(' | ')).join('\n');
+  };
+  assert.ok(/Waiting on the company limit \| 2 \| Max 2 first emails per company in 14 days/.test(dash(2)), dash(2));
+  assert.ok(!/company limit/.test(dash(0)));
 });
 
 console.log(passed + ' logic tests passed');

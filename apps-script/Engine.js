@@ -156,6 +156,9 @@ function updateDashboard_() {
   const manual = Math.round(sNum_('First emails per day'));
   const perDay = Math.max(1, Math.min(manual > 0 ? manual : eff, eff - R));
   const auto = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'runEngine');
+  const capLimit = Math.max(0, Math.round(sNum_('Max first emails per company in window'))), capDays = Math.max(1, Math.round(sNum_('Company window (days)')));
+  const coRecent = capLimit > 0 ? companyRecentCounts_(recs, today, capDays) : {};
+  const capWaiting = capLimit > 0 ? recs.filter(r => r['Status'] === 'Ready' && !companyCapOk_(coRecent[key_(r['Company'])] || 0, capLimit)).length : 0;
   const why = {};
   recs.filter(r => r['Status'] === 'Held').forEach(r => { const k = String(r['Why held'] || '').split(';')[0].split(':')[0].replace(/\(score \d\)/, '').trim(); if (k) why[k] = (why[k] || 0) + 1; });
   const pct = x => Math.round(x.replied / x.sent * 100) + '%';
@@ -171,6 +174,7 @@ function updateDashboard_() {
     ['Kept for follow-ups each day', R, 'Unused slots go to first emails late in the window'],
     ['Gmail sends left today', quota, ''],
     ['Follow-ups due today', dueToday, ''],
+    ...(capLimit > 0 ? [['Waiting on the company limit', capWaiting, 'Max ' + capLimit + ' first emails per company in ' + capDays + ' days']] : []),
     ['AI requests today', aiCount_() + ' of ' + sNum_('Max AI requests per day'), provider_()],
     ['', '', ''],
     ['Contacts', recs.length, ''],

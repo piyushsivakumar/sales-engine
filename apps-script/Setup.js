@@ -200,6 +200,7 @@ function writeStartHere_() {
     '- Always keeps room for follow-ups (Follow-up reserve in Settings).',
     '- Guessed addresses: one test email per company first; on a bounce it tries the next pattern, and parks the company after 3.',
     '- Pauses first emails if too many known addresses bounce in a day.',
+    '- Optional company limit (Settings): at most so many first emails to one company in a set number of days.',
     '- Holds any email that is too long, has too many links, or has no footer. Never sends on the dates in Settings > Skip dates.',
     '- An out-of-office reply that says when the person is back moves the follow-up to that day.',
     '',

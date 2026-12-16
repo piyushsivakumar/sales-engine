@@ -7,7 +7,7 @@
  *             Research Recipe, Settings text fields, and the context columns on each contact.
  * The code never makes judgement calls; the AI never does repetitive work by hand.
  */
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 
 const TAB = {
   START: 'Start Here', DASH: 'Dashboard', CONTACTS: 'Contacts', COMPANIES: 'Companies',
@@ -54,6 +54,8 @@ const SETTINGS_DEF = [
   ['Follow-up reserve minimum', 10, 'At least this many slots a day stay free for follow-ups.'],
   ['First emails per day', '', 'Blank = as many as the budget allows. A number keeps volume flat.'],
   ['Max emails per company per day', 2, 'Stops one company getting a wave of emails.'],
+  ['Max first emails per company in window', 0, 'Most first emails to one company within the window below, however many contacts it has. 0 = no limit. 3 is a good start. Waiting contacts stay Ready and go out when the window moves on.'],
+  ['Company window (days)', 14, 'Calendar days used by the setting above.'],
   ['Skip dates', '', 'Days the engine will not send: holidays, closures. e.g. 2026-12-25, 2027-01-01 or a range 2027-07-01..2027-07-05.'],
   ['Send days', 'Mon-Fri', 'e.g. Mon-Fri or Mon,Tue,Thu'],
   ['Send window start', '08:00', '24-hour time in this sheet\'s time zone (File > Settings).'],
