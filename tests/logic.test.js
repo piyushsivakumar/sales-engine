@@ -22,7 +22,7 @@ function env(todayYmd) {
   vm.createContext(box);
   // "today" is fixed so date rules are repeatable: new Date() inside the engine returns noon UTC on todayYmd.
   box.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(todayYmd + 'T12:00:00Z'); } };
-  vm.runInContext(build() + '\n;this.X = { TAB, SETTINGS_DEF, evaluate_, processReplies_, refreshContacts_, isSuppressed_, classifyReply_, emailProblems_, isSkipDate_, parseReturnDate_, isSendDay_, newText_, buildEmail_, domainOf_, classifyBounce_, parseDays_, classify_, scoreLine_, breakerTripped_, dailyBudget_, followUpReserve_, spreadTarget_, firstEmailCap_, addBiz_, bizBetween_, findProblems_, checkIntegrity_, integrityText_ };', box);
+  vm.runInContext(build() + '\n;this.X = { TAB, SETTINGS_DEF, evaluate_, processReplies_, refreshContacts_, isSuppressed_, classifyReply_, emailProblems_, isSkipDate_, parseReturnDate_, isSendDay_, newText_, buildEmail_, domainOf_, classifyBounce_, parseDays_, classify_, scoreLine_, breakerTripped_, dailyBudget_, followUpReserve_, spreadTarget_, firstEmailCap_, addBiz_, bizBetween_, findProblems_, checkIntegrity_, integrityText_, updateDashboard_, variantsOf_, blockApplies_, pickVariant_, statsBy_ };', box);
   // A fake spreadsheet: only what the code touches on these paths.
   box.SpreadsheetApp.getActive = () => ({
     getSpreadsheetTimeZone: () => 'UTC',
@@ -382,6 +382,110 @@ test('checkIntegrity_ lists problems with their sheet row and rewrites the tab e
   w.tabs['Contacts'].grid.splice(2, 2);                    // remove the two bad rows
   assert.strictEqual(w.check(), 0);
   assert.strictEqual(w.tabs['Issues'].grid.length, 2);     // old problems are gone
+});
+
+/* ---------- 8. A/B variants and reply stats ---------- */
+test('which variants are in play', () => {
+  const b = (v, src) => ({ variant: v, src: src || 'fixed' });
+  assert.strictEqual(j(X.variantsOf_([b(''), b('')], '')), '[]');                   // nothing to compare
+  assert.strictEqual(j(X.variantsOf_([b(''), b('B')], '')), '["A","B"]');           // blanks are the baseline A
+  assert.strictEqual(j(X.variantsOf_([b('a'), b('b'), b('c')], '')), '["A","B","C"]');
+  assert.strictEqual(j(X.variantsOf_([b('A')], '')), '[]');                         // one letter alone is not a test
+  assert.strictEqual(j(X.variantsOf_([b('')], 'Another subject')), '["A","B"]');    // Subject line B alone is a test
+  assert.strictEqual(j(X.variantsOf_([b('B', 'ai')], '')), '[]');                   // AI blocks are shared, so they cannot make a variant
+});
+test('which blocks a variant uses', () => {
+  const none = [], ab = ['A', 'B'];
+  assert.ok(X.blockApplies_({ variant: 'B', src: 'fixed' }, 'A', none));            // no test running: everything applies
+  assert.ok(X.blockApplies_({ variant: '', src: 'fixed' }, 'A', ab));
+  assert.ok(X.blockApplies_({ variant: 'B', src: 'fixed' }, 'B', ab));
+  assert.ok(!X.blockApplies_({ variant: 'B', src: 'segment' }, 'A', ab));
+  assert.ok(X.blockApplies_({ variant: 'B', src: 'ai' }, 'A', ab));                 // AI blocks are always shared
+});
+test('the least-used variant is picked, ties go to the first letter', () => {
+  assert.strictEqual(X.pickVariant_(['A', 'B'], { A: 2, B: 1 }), 'B');
+  assert.strictEqual(X.pickVariant_(['A', 'B'], { A: 1, B: 1 }), 'A');
+  assert.strictEqual(X.pickVariant_(['A', 'B', 'C'], { A: 3, B: 3, C: 2 }), 'C');
+  assert.strictEqual(X.pickVariant_(['A', 'B'], {}), 'A');
+});
+test('reply stats per variant and per segment', () => {
+  const recs = [
+    { Variant: 'A', Segment: 'Owner', Status: 'Sent' }, { Variant: 'A', Segment: 'Owner', Status: 'Replied' },
+    { Variant: 'B', Segment: 'Owner', Status: 'Sent' }, { Variant: 'B', Segment: '', Status: 'Done' },
+    { Variant: 'B', Segment: 'Owner', Status: 'Bounced' }, { Variant: '', Segment: 'Owner', Status: 'Sent' }, { Variant: 'A', Status: 'Held' },
+  ];
+  assert.strictEqual(j(X.statsBy_(recs, 'Variant')), j([{ key: 'A', sent: 2, replied: 1 }, { key: 'B', sent: 2, replied: 0 }]));
+  assert.strictEqual(j(X.statsBy_(recs, 'Segment', 'Unassigned')), j([{ key: 'Owner', sent: 4, replied: 1 }, { key: 'Unassigned', sent: 1, replied: 0 }]));
+  assert.strictEqual(j(X.statsBy_([], 'Variant')), '[]');
+});
+const abPlaybook = () => ({
+  segs: [{ name: 'S', kws: ['manager'], text: {} }],
+  blocks: [{ name: 'Greeting', src: 'fixed', text: 'Hi {first},', variant: '' }, { name: 'Ask A', src: 'fixed', text: 'Fancy a call?', variant: 'A' }, { name: 'Ask B', src: 'fixed', text: 'Ten minutes this week?', variant: 'B' }],
+  subject: 'Subject A', subjectB: 'Subject B', variants: ['A', 'B'],
+});
+function evalAB(variant) {
+  const w = env('2026-12-15'); w.setSettings({ 'Require footer': 'No' });
+  w.box.__rec = { 'First name': 'Priya', 'Company': 'Lakeview', 'Title': 'Manager', 'Email': 'p@lakeview.example', 'Variant': variant };
+  w.box.__pb = abPlaybook();
+  return vm.runInContext('evaluate_(__rec, __pb)', w.box);
+}
+test('each variant gets its own blocks and subject', () => {
+  const a = evalAB('A'), b = evalAB('B');
+  assert.strictEqual(a.body, 'Hi Priya,\n\nFancy a call?'); assert.strictEqual(a.subject, 'Subject A'); assert.strictEqual(a.variant, 'A');
+  assert.strictEqual(b.body, 'Hi Priya,\n\nTen minutes this week?'); assert.strictEqual(b.subject, 'Subject B'); assert.strictEqual(b.variant, 'B');
+  assert.strictEqual(evalAB('').variant, 'A');         // not assigned yet: shown as the baseline
+  assert.strictEqual(evalAB('Z').variant, 'A');        // a variant that no longer exists falls back to A
+});
+test('contacts are split evenly, once, and stay put; sent contacts count towards the balance', () => {
+  const w = env('2026-12-15'); w.setSettings({ 'Require footer': 'No' });
+  const mk = (n, extra) => Object.assign({ _row: n + 1, 'Contact ID': 'C' + n, 'First name': 'P' + n, 'Company': 'Co' + n, 'Title': 'Manager', 'Email': 'p' + n + '@x' + n + '.example', 'Status': '' }, extra);
+  w.box.__ct = { recs: [mk(1, { Variant: 'A', Status: 'Sent', 'Follow-ups sent': 0, 'Next follow-up': '2027-01-01' }), mk(2, { Variant: 'A' }), mk(3), mk(4), mk(5)] };
+  w.box.__pb = abPlaybook();
+  vm.runInContext('refreshContacts_(__ct, __pb, null)', w.box);
+  assert.strictEqual(j(w.box.__ct.recs.map(r => r.Variant)), '["A","A","B","B","A"]');   // A has 2, B has 0: B,B then A,A tie -> A
+  vm.runInContext('refreshContacts_(__ct, __pb, null)', w.box);                          // a second pass changes nothing
+  assert.strictEqual(j(w.box.__ct.recs.map(r => r.Variant)), '["A","A","B","B","A"]');
+});
+test('no test running: Variant stays blank', () => {
+  const w = env('2026-12-15'); w.setSettings({ 'Require footer': 'No' });
+  w.box.__ct = { recs: [{ _row: 2, 'Contact ID': 'C1', 'First name': 'P', 'Company': 'Co', 'Title': 'Manager', 'Email': 'p@x.example', 'Status': '' }] };
+  w.box.__pb = Object.assign(abPlaybook(), { variants: [] });
+  vm.runInContext('refreshContacts_(__ct, __pb, null)', w.box);
+  assert.ok(!w.box.__ct.recs[0].Variant);
+});
+test('integrity: a bad Variant value and a Variant on an AI block are reported', () => {
+  const d = healthy();
+  d.blocks.push({ name: 'Ask A', src: 'fixed', variant: 'AB' }, { name: 'Signal', src: 'ai', variant: 'B' });
+  const p = problems(d);
+  assert.ok(p.some(x => x.includes('Block "Ask A" has Variant "AB"')));
+  assert.ok(p.some(x => x.includes('AI block with Variant "B"')));
+});
+
+test('the Dashboard shows reply rates by segment and by variant', () => {
+  const w = workbook([]);
+  w.tabs['Contacts'] = fakeSheet([['Contact ID', 'Email', 'Status', 'Segment', 'Variant']].concat([
+    ['C1', 'a@x.example', 'Sent', 'Owner', 'A'], ['C2', 'b@x.example', 'Replied', 'Owner', 'A'], ['C3', 'c@x.example', 'Sent', 'Manager', 'B'],
+    ['C4', 'd@x.example', 'Sent', 'Manager', 'B'], ['C5', 'e@x.example', 'Replied', 'Manager', 'B'], ['C6', 'f@x.example', 'Held', 'Owner', 'A'],
+  ]));
+  w.tabs['Dashboard'] = fakeSheet([]);
+  w.box.MailApp.getRemainingDailyQuota = () => 90; w.box.ScriptApp = { getProjectTriggers: () => [] };
+  vm.runInContext('updateDashboard_()', w.box);
+  const text = w.tabs['Dashboard'].grid.map(r => r.join(' | ')).join('\n');
+  assert.ok(/Replies by segment/.test(text));
+  assert.ok(/   Owner \| 1 \/ 2 \| 50%/.test(text), text);
+  assert.ok(/   Manager \| 1 \/ 3 \| 33%/.test(text), text);
+  assert.ok(/Replies by variant \(A\/B test\)/.test(text));
+  assert.ok(/   A \| 1 \/ 2 \| 50%/.test(text), text);
+  assert.ok(/   B \| 1 \/ 3 \| 33%/.test(text), text);
+  assert.ok(/Sheet problems \| Not checked yet/.test(text), text);
+});
+test('the Dashboard leaves out the variant block when no test has run', () => {
+  const w = workbook([]);
+  w.tabs['Contacts'] = fakeSheet([['Contact ID', 'Email', 'Status', 'Segment', 'Variant'], ['C1', 'a@x.example', 'Sent', 'Owner', '']]);
+  w.tabs['Dashboard'] = fakeSheet([]);
+  w.box.MailApp.getRemainingDailyQuota = () => 90; w.box.ScriptApp = { getProjectTriggers: () => [] };
+  vm.runInContext('updateDashboard_()', w.box);
+  assert.ok(!/variant/i.test(w.tabs['Dashboard'].grid.map(r => r.join(' ')).join('\n')));
 });
 
 console.log(passed + ' logic tests passed');

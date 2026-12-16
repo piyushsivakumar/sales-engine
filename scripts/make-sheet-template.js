@@ -37,7 +37,8 @@ write(X.TAB.DASH, [
   ['Gmail sends left today', 88, ''], ['Follow-ups due today', 3, ''], ['AI requests today', '4 of 200', 'Gemini'], ['', '', ''],
   ['Contacts', 6, ''], ['   Ready', 2, ''], ['   Held', 1, ''], ['   Sent', 3, ''], ['   Unsubscribed', 0, ''], ['', '', ''], ['Forecast', '', ''],
   ['First emails still to send', 3, ''], ['First emails per day (steady)', 10, 'Warm-up is on: rising each day'], ['', '', ''],
-  ['Replies by segment', 'Replied / sent', 'Reply rate'], ['   Property Manager', '1 / 2', '50%'],
+  ['Replies by segment', 'Replied / sent', 'Reply rate'], ['   Property Manager', '1 / 2', '50%'], ['', '', ''],
+  ['Replies by variant (A/B test)', 'Replied / sent', 'Reply rate'], ['   A', '0 / 1', '0%'], ['   B', '1 / 1', '100%'],
 ]);
 
 // Contacts: engine columns, with one "AI: <block>" column before Score per AI block (as syncColumns_ does).

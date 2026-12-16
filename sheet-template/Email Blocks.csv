@@ -1,4 +1,4 @@
-Order,Block,Source,Fixed text,AI instruction,Max words,Min score
+Order,Block,Source,Fixed text,AI instruction,Max words,Min score,Variant
 1,Greeting,Fixed,"Hi {first},",,,
 2,Signal,AI,,One sentence on a specific recent fact that makes a roof conversation timely.,25,
 3,Problem,By segment,,,,

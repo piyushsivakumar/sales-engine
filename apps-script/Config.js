@@ -7,7 +7,7 @@
  *             Research Recipe, Settings text fields, and the context columns on each contact.
  * The code never makes judgement calls; the AI never does repetitive work by hand.
  */
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 
 const TAB = {
   START: 'Start Here', DASH: 'Dashboard', CONTACTS: 'Contacts', COMPANIES: 'Companies',
@@ -21,11 +21,11 @@ const GATED = ['', 'New', 'Held', 'Ready', 'Waiting on test'];
 const CLOSE_DAYS = 5; // business days after the last email before a contact is marked Done
 
 const CONTACT_COLS = ['Contact ID', 'Status', 'Why held', 'First name', 'Last name', 'Email', 'Email source', 'Title',
-  'Company', 'Segment', 'Segment override', 'Company blurb', 'LinkedIn headline', 'Recent trigger', 'Common ground',
+  'Company', 'Segment', 'Segment override', 'Variant', 'Company blurb', 'LinkedIn headline', 'Recent trigger', 'Common ground',
   'Notes', 'Research status', 'Score', 'Approved', 'Email preview', 'Sent at', 'Follow-ups sent', 'Next follow-up',
   'Reply', 'Thread ID', 'Message ID', 'Last update'];
 const COMPANY_COLS = ['Company', 'Domain', 'Website', 'Email pattern', 'Pattern status', 'Patterns tried', 'Mail server', 'Notes'];
-const BLOCK_COLS = ['Order', 'Block', 'Source', 'Fixed text', 'AI instruction', 'Max words', 'Min score'];
+const BLOCK_COLS = ['Order', 'Block', 'Source', 'Fixed text', 'AI instruction', 'Max words', 'Min score', 'Variant'];
 const RECIPE_COLS = ['Step', 'Type', 'What to look at', 'Fills field', 'Keywords'];
 const DNC_COLS = ['Email or domain', 'Company', 'Reason', 'Added'];
 const ISSUE_COLS = ['Checked', 'Tab', 'Row', 'Contact ID', 'Problem', 'How to fix'];
@@ -39,6 +39,7 @@ const SETTINGS_DEF = [
   ['Tone and voice', '', 'How the AI should sound.'],
   ['Phrases to avoid', '', 'The AI never uses these.'],
   ['Subject line', '', 'Tokens: {first} {company} {title} {segment}'],
+  ['Subject line B', '', 'Optional. A second subject line to compare: half your contacts get this one (variant B), the rest get Subject line. Leave blank for no test.'],
   ['Footer', '', 'Added under your signature on every email and follow-up: company name, mailing address and an opt-out line. Tokens work.'],
   ['Require footer', 'Yes', 'Yes = emails are held until the Footer has an opt-out line and a mailing address.', ['Yes', 'No']],
   ['Max words per email', 120, 'Emails longer than this are held. 0 = no limit. The footer and signature are not counted.'],

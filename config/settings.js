@@ -10,6 +10,7 @@ const CLIENT_SETTINGS = {
   // --- SENDER ---
   'Your name': '',            // CHANGE ME: sender name on every email, e.g. 'Jordan Rivera'
   'Signature': '',            // CHANGE ME (optional): blank uses the Gmail signature of the sending account
+  'Subject line B': '',       // OPTIONAL: a second subject line for an A/B test; blank = no test
   'Footer': '',               // CHANGE ME: company name, mailing address and an opt-out line, e.g. 'Acme Ltd, 12 King St, Toronto ON. Not relevant? Reply "stop" and I will not email you again.'
 
   // --- WHAT THE EMAILS ARE FOR ---

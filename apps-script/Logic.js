@@ -302,6 +302,11 @@ function findProblems_(d) {
     });
   });
   const bnames = {};
+  (d.blocks || []).forEach(b => {
+    const v = String(b.variant || '').trim();
+    if (v && !/^[A-Za-z]$/.test(v)) add('Email Blocks', '', '', 'Block "' + b.name + '" has Variant "' + v + '": use a single letter such as A or B', 'Fix the Variant cell or clear it');
+    else if (v && b.src === 'ai') add('Email Blocks', '', '', 'Block "' + b.name + '" is an AI block with Variant "' + v + '": AI blocks are shared by all variants, so the Variant is ignored', 'Clear the Variant cell, or make this a Fixed or By segment block');
+  });
   (d.blocks || []).forEach(b => { if (bnames[b.name]) add('Email Blocks', '', '', 'Block "' + b.name + '" appears more than once', 'Rename or delete the duplicate'); bnames[b.name] = 1; });
 
   // Settings
@@ -313,6 +318,49 @@ function findProblems_(d) {
   if (w0 >= 0 && w1 >= 0 && w1 <= w0) add('Settings', '', '', 'Send window end (' + s.windowEnd + ') is not after the start (' + s.windowStart + ')', 'Set an end time later than the start');
   String(s.skipDates || '').split(/[,;\s]+/).filter(Boolean).forEach(p => {
     if (!/^\d{4}-\d{2}-\d{2}(\.\.\d{4}-\d{2}-\d{2})?$/.test(p)) add('Settings', '', '', 'Skip dates has "' + p + '", which is not YYYY-MM-DD or a range YYYY-MM-DD..YYYY-MM-DD', 'Fix or delete it; it is being ignored');
+  });
+  return out;
+}
+
+/* ---------- A/B variants and reply stats ---------- */
+/**
+ * Variants are letters in the Email Blocks "Variant" column (A, B, ...), plus "Subject line B" in Settings.
+ * A block with a variant is used only for contacts in that variant; a block with none is used by everyone; AI blocks
+ * are always shared. Returns the sorted list of variants in play, or [] when there is nothing to compare.
+ */
+function variantsOf_(blocks, subjectB) {
+  const set = {};
+  (blocks || []).forEach(b => { const v = String(b.variant || '').trim().toUpperCase(); if (v && b.src !== 'ai') set[v] = 1; });
+  if (String(subjectB || '').trim()) { set.A = 1; set.B = 1; }
+  if (Object.keys(set).length) set.A = 1;   // everything without a letter is the baseline, "A"
+  const list = Object.keys(set).sort();
+  return list.length >= 2 ? list : [];
+}
+
+function blockApplies_(block, variant, variants) {
+  const v = String(block.variant || '').trim().toUpperCase();
+  return !variants || !variants.length || !v || block.src === 'ai' || v === variant;
+}
+
+/** The variant with the fewest contacts so far (ties go to the earliest letter). counts: { A: 3, B: 2 } */
+function pickVariant_(variants, counts) {
+  let best = variants[0];
+  variants.forEach(v => { if ((counts[v] || 0) < (counts[best] || 0)) best = v; });
+  return best;
+}
+
+/**
+ * Reply counts per value of `field` (Segment, Variant). Sent = Sent, Replied or Done. A blank value is skipped unless
+ * blankLabel is given. Returns [{ key, sent, replied }] in first-seen order.
+ */
+function statsBy_(recs, field, blankLabel) {
+  const out = [], idx = {};
+  (recs || []).forEach(r => {
+    if (['Sent', 'Replied', 'Done'].indexOf(r['Status']) === -1) return;
+    const k = String(r[field] || '').trim() || blankLabel || '';
+    if (!k) return;
+    if (!(k in idx)) { idx[k] = out.length; out.push({ key: k, sent: 0, replied: 0 }); }
+    out[idx[k]].sent++; if (r['Status'] === 'Replied') out[idx[k]].replied++;
   });
   return out;
 }

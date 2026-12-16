@@ -2,7 +2,7 @@
  * CONFIG: playbook presets. This is what a client edits to change their emails and targeting.
  *
  * Each preset is a starting playbook loaded from the Outreach menu > "2. Load a playbook".
- *   blocks: [name, 'Fixed' | 'By segment' | 'AI', text or AI instruction, max words]
+ *   blocks: [name, 'Fixed' | 'By segment' | 'AI', text or AI instruction, max words, optional A/B variant letter]
  *   segs:   [segment name, title keywords, { block name: text for this segment }]
  *   recipe: [type, what to look at, field it fills, keywords]
  *

@@ -22,3 +22,7 @@ First emails per day (steady),10,Warm-up is on: rising each day
 ,,
 Replies by segment,Replied / sent,Reply rate
    Property Manager,1 / 2,50%
+,,
+Replies by variant (A/B test),Replied / sent,Reply rate
+   A,0 / 1,0%
+   B,1 / 1,100%

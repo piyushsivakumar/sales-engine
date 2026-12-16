@@ -19,6 +19,7 @@ function loadPlaybook_() {
     max: Number(r['Max words']) || 25,
     min: (r['Min score'] === '' || r['Min score'] == null) ? sNum_('Minimum line score') : Number(r['Min score']),
     order: Number(r['Order']) || 999,
+    variant: String(r['Variant'] || '').trim().toUpperCase(),
   })).sort((a, b) => a.order - b.order);
   const st = readTable_(TAB.SEGMENTS);
   const segs = st.recs.filter(r => String(r['Segment'] || '').trim()).map(r => ({
@@ -26,7 +27,8 @@ function loadPlaybook_() {
     kws: String(r['Title keywords'] || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
     text: blocks.filter(b => b.src === 'segment').reduce((o, b) => { o[b.name] = String(r[b.name] || ''); return o; }, {}),
   }));
-  return { blocks, segs, subject: sStr_('Subject line') };
+  const subjectB = sStr_('Subject line B');
+  return { blocks, segs, subject: sStr_('Subject line'), subjectB, variants: variantsOf_(blocks, subjectB) };
 }
 
 
@@ -48,8 +50,10 @@ function evaluate_(rec, pb) {
   const seg = classify_(rec, pb.segs);
   const why = [], parts = [];
   let pending = false, minScore = 3, scored = false;
+  const variants = pb.variants || [], v0 = String(rec['Variant'] || '').trim().toUpperCase();
+  const variant = variants.length ? (variants.indexOf(v0) !== -1 ? v0 : variants[0]) : '';
   if (!isEmail_(rec['Email'])) why.push(String(rec['Email'] || '').trim() ? 'Email address looks invalid' : 'No email address');
-  pb.blocks.forEach(b => {
+  pb.blocks.filter(b => blockApplies_(b, variant, variants)).forEach(b => {
     if (b.src === 'fixed') { if (b.text.trim()) parts.push(fill_(b.text, rec, seg)); return; }
     if (b.src === 'segment') {
       if (seg === 'Unassigned') { why.push('No segment: set Segment override, or add a keyword for this title in Segments'); return; }
@@ -68,20 +72,24 @@ function evaluate_(rec, pb) {
     if (n > b.max) why.push(b.name + ' line is ' + n + ' words (max ' + b.max + ')');
     parts.push(line);
   });
-  const subject = fill_(pb.subject, rec, seg);
+  const subject = fill_(variant === 'B' && pb.subjectB ? pb.subjectB : pb.subject, rec, seg);
   const body = parts.join('\n\n');
   if (!subject) why.push('Subject line is empty (Settings)');
   const footer = fill_(sStr_('Footer'), rec, seg);
   if (/\[[^\]]*\]|\{[^}]*\}/.test(subject + '\n' + body + '\n' + footer)) why.push('A [placeholder] or {token} is still in the email: edit Email Blocks, Segments or the Footer');
   emailProblems_(body, footer, { maxWords: sNum_('Max words per email'), maxLinks: sNum_('Max links per email'), requireFooter: sYes_('Require footer') }).forEach(p => why.push(p));
   if (isSuppressed_(rec['Email'], rec['Company'], dnc_())) why.push('On the Do Not Contact list');
-  return { seg, why, subject, body, footer, pending, score: scored ? minScore : '' };
+  return { seg, why, subject, body, footer, variant, pending, score: scored ? minScore : '' };
 }
 
 /** Recalculates status, reason and preview for every contact that has not been sent yet. */
 function refreshContacts_(ct, pb, co) {
   const today = today_(), fuCount = fuCount_();
   const approval = sYes_('Require approval'), test = sYes_('Test mode');
+  // A/B: split contacts evenly across the variants, once, and keep them there.
+  const variants = pb.variants || [], vcount = {};
+  variants.forEach(v => { vcount[v] = 0; });
+  ct.recs.forEach(r => { const v = String(r['Variant'] || '').trim().toUpperCase(); if (v in vcount) vcount[v]++; });
   ct.recs.forEach(r => {
     if (isBlankRow_(r)) return;
     const st = String(r['Status'] || '').trim();
@@ -95,6 +103,9 @@ function refreshContacts_(ct, pb, co) {
     const comp = co ? co.get(r['Company']) : null;
     if (comp && comp['Pattern status'] === 'Parked' && r['Email source'] !== 'Provided') {
       r['Status'] = 'Parked'; r['Why held'] = 'Company parked: tried ' + (comp['Patterns tried'] || 'several') + ' and all bounced'; return;
+    }
+    if (variants.length && !(String(r['Variant'] || '').trim().toUpperCase() in vcount)) {
+      const pick = pickVariant_(variants, vcount); r['Variant'] = pick; vcount[pick]++;
     }
     const ev = evaluate_(r, pb);
     if (!String(r['Email'] || '').trim() && comp) {

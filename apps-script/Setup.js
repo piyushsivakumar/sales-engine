@@ -20,7 +20,7 @@ function applyPreset_(key, ask) {
   }
   const bs = ss.getSheetByName(TAB.BLOCKS);
   bs.clearContents();
-  const brows = p.blocks.map((b, i) => [i + 1, b[0], b[1], b[1] === 'Fixed' ? b[2] : '', b[1] === 'AI' ? b[2] : '', b[1] === 'AI' ? (b[3] || 25) : '', '']);
+  const brows = p.blocks.map((b, i) => [i + 1, b[0], b[1], b[1] === 'Fixed' ? b[2] : '', b[1] === 'AI' ? b[2] : '', b[1] === 'AI' ? (b[3] || 25) : '', '', b[4] || '']);
   bs.getRange(1, 1, 1, BLOCK_COLS.length).setValues([BLOCK_COLS]);
   bs.getRange(2, 1, brows.length, BLOCK_COLS.length).setValues(brows);
 
@@ -193,7 +193,7 @@ function writeStartHere_() {
     '7. Read a few Email previews and the Why held column, then Outreach > Turn on autopilot. Test mode sends everything to you first. Set Test mode to No when you are happy.',
     '',
     'Day to day',
-    'Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard shows today\'s sends, what is due and when the list will finish. The Issues tab lists anything that has drifted out of step (duplicate contacts, sent emails follow-ups cannot find, bad settings); it is checked once a day. Anyone who replies asking to stop is added to the Do Not Contact tab and never emailed again; add addresses, @domains or company names there yourself too.',
+    'Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard shows today\'s sends, what is due, when the list will finish, and reply rates by segment (and by A/B variant, if you run a test). The Issues tab lists anything that has drifted out of step (duplicate contacts, sent emails follow-ups cannot find, bad settings); it is checked once a day. Anyone who replies asking to stop is added to the Do Not Contact tab and never emailed again; add addresses, @domains or company names there yourself too.',
     '',
     'How it protects your inbox',
     '- Small batches across your send window, weekdays only, with a warm-up for new mailboxes.',

@@ -158,10 +158,8 @@ function updateDashboard_() {
   const auto = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'runEngine');
   const why = {};
   recs.filter(r => r['Status'] === 'Held').forEach(r => { const k = String(r['Why held'] || '').split(';')[0].split(':')[0].replace(/\(score \d\)/, '').trim(); if (k) why[k] = (why[k] || 0) + 1; });
-  const seg = {};
-  recs.filter(r => ['Sent', 'Replied', 'Done'].indexOf(r['Status']) !== -1).forEach(r => {
-    const s = r['Segment'] || 'Unassigned'; seg[s] = seg[s] || { sent: 0, rep: 0 }; seg[s].sent++; if (r['Status'] === 'Replied') seg[s].rep++;
-  });
+  const pct = x => Math.round(x.replied / x.sent * 100) + '%';
+  const segStats = statsBy_(recs, 'Segment', 'Unassigned'), varStats = statsBy_(recs, 'Variant');
   const rows = [
     ['Outreach Engine', '', 'Updated ' + fmt_(now_(), 'EEE MMM d, HH:mm')],
     ['', '', ''],
@@ -187,9 +185,12 @@ function updateDashboard_() {
   if (!whyRows.length) rows.push(['   Nothing held', '', '']);
   whyRows.forEach(k => rows.push(['   ' + k, why[k], '']));
   rows.push(['', '', ''], ['Replies by segment', 'Replied / sent', 'Reply rate']);
-  const segRows = Object.keys(seg);
-  if (!segRows.length) rows.push(['   Appears once emails go out', '', '']);
-  segRows.forEach(s => rows.push(['   ' + s, seg[s].rep + ' / ' + seg[s].sent, Math.round(seg[s].rep / seg[s].sent * 100) + '%']));
+  if (!segStats.length) rows.push(['   Appears once emails go out', '', '']);
+  segStats.forEach(x => rows.push(['   ' + x.key, x.replied + ' / ' + x.sent, pct(x)]));
+  if (varStats.length) {
+    rows.push(['', '', ''], ['Replies by variant (A/B test)', 'Replied / sent', 'Reply rate']);
+    varStats.forEach(x => rows.push(['   ' + x.key, x.replied + ' / ' + x.sent, pct(x)]));
+  }
   sh.clearContents();
   sh.getRange(1, 1, rows.length, 3).setValues(rows);
 }

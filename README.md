@@ -67,6 +67,16 @@ These are the same steps the sheet shows its user (the text comes from `apps-scr
 Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard tab shows
 today's sends, what is due and when the list will finish.
 
+**A/B testing.** To compare two versions of an email, make the difference a pair of blocks and tag them:
+on the **Email Blocks** tab put `A` in the **Variant** column of one block (for example "Ask A") and `B` on its
+alternative ("Ask B"); blocks with no Variant are used by everyone. For subject lines, fill in **Subject line B** in
+Settings (variant B uses it, variant A uses Subject line). Contacts are split evenly between the variants, once, and
+stay in their variant (see the **Variant** column on Contacts). The **Dashboard** then shows "Replies by variant" next
+to "Replies by segment", so you can see which wins. Notes: a Variant works on Fixed and By segment blocks, not AI
+blocks (those are written once and shared); use single letters; give each alternative its own block name; the test
+stops when no block has a Variant and Subject line B is blank, and contacts keep their old Variant for the stats.
+Compare only once each variant has a fair number of sends: a handful of replies proves nothing.
+
 **Issues.** Once a day, and any time from **Outreach > Check the sheet for problems**, the engine looks for things that
 have drifted out of step and will not fix themselves, and lists each one on the **Issues** tab with its row and how
 to fix it. It checks for: duplicate Contact IDs or email addresses (a person emailed twice), a Status the engine does
@@ -98,7 +108,7 @@ before every first email and every follow-up.
 ## Upgrading a sheet that already runs an older version
 
 Version 1.1.0 added the Do Not Contact tab, the Footer, the email limits and Skip dates. Version 1.2.0 added the
-Issues tab and the daily check. In the live sheet: paste the
+Issues tab and the daily check. Version 1.3.0 added A/B variants (the Variant column and Subject line B). In the live sheet: paste the
 new `dist/Code.gs`, reload, then run **Outreach > 1. Set up or repair the sheet** once. That adds the new tab and
 the new Settings rows (and the Issues tab) without touching your contacts or playbook. **Require footer** defaults to Yes, so until you
 fill in the Footer setting every email shows "Footer is empty" in Why held. Set it to No only if you have a reason to.
