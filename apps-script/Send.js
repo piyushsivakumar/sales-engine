@@ -5,20 +5,6 @@
  */
 
 /* ---------- window & budget ---------- */
-function parseDays_(s) {
-  const names = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-  s = String(s || 'Mon-Fri').toLowerCase().replace(/\s*(-|–|to)\s*/g, '-');
-  const out = {};
-  s.split(/[,;\s]+/).filter(Boolean).forEach(part => {
-    const m = part.split('-');
-    if (m.length === 2) {
-      const a = names.indexOf(m[0].slice(0, 3)), b = names.indexOf(m[1].slice(0, 3));
-      if (a < 0 || b < 0) return;
-      for (let i = a, g = 0; g < 7; i = (i + 1) % 7, g++) { out[i + 1] = 1; if (i === b) break; }
-    } else { const i = names.indexOf(part.slice(0, 3)); if (i >= 0) out[i + 1] = 1; }
-  });
-  return Object.keys(out).length ? out : { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
-}
 function hm_(v, dflt) {
   if (v instanceof Date) return Number(fmt_(v, 'H')) * 60 + Number(fmt_(v, 'm'));
   const m = String(v || '').match(/(\d{1,2})(?:[:.h](\d{2}))?\s*(am|pm)?/i);
@@ -38,15 +24,11 @@ function inWindow_(d) { const w = windowMins_(), n = nowMins_(d); return isSendD
 function windowFrac_(d) { const w = windowMins_(); return (nowMins_(d) - w[0]) / (w[1] - w[0]); }
 
 function effBudget_() {
-  const b = Math.max(0, Math.round(sNum_('Daily send budget')));
-  if (!sYes_('Warm-up')) return b;
   const first = props_().getProperty('firstLiveDay');
   const days = first ? bizBetween_(first, today_()) : 0;
-  return Math.min(b, Math.round(sNum_('Warm-up start per day') + sNum_('Warm-up increase per day') * days));
+  return dailyBudget_(sNum_('Daily send budget'), sYes_('Warm-up'), sNum_('Warm-up start per day'), sNum_('Warm-up increase per day'), days);
 }
-function reserve_(eff) {
-  return Math.min(eff, Math.max(Math.round(sNum_('Follow-up reserve minimum')), Math.ceil(eff * sNum_('Follow-up reserve %') / 100)));
-}
+function reserve_(eff) { return followUpReserve_(eff, sNum_('Follow-up reserve minimum'), sNum_('Follow-up reserve %')); }
 
 /* ---------- daily counters ---------- */
 function counters_() {
@@ -68,14 +50,13 @@ function sendDue_(ct, pb, co) {
   let quota = 100000; try { quota = MailApp.getRemainingDailyQuota(); } catch (e) { /* keep default */ }
   const frac = Math.max(0, Math.min(1, windowFrac_(now)));
   const batch = Math.max(1, Math.round(sNum_('Batch size')));
-  const nb = Math.max(1, Math.ceil(eff / batch));
-  const target = Math.min(eff, Math.ceil((Math.floor(frac * nb) + 1) * eff / nb)); // even spread across the window
+  const target = spreadTarget_(eff, batch, frac); // even spread across the window
   let room = Math.min(target - c.total, quota - 1, eff - c.total); // keep 1 for a pause notice
   if (room <= 0) return;
   const R = reserve_(eff);
   const manual = Math.round(sNum_('First emails per day'));
   const release = frac >= 0.8; // last part of the window: unused reserve goes to first emails
-  const firstCap = Math.min(manual > 0 ? manual : eff, release ? eff - c.fu : eff - R);
+  const firstCap = firstEmailCap_(eff, R, manual, c.fu, release);
   const fuCount = fuCount_();
   const deadline = Date.now() + 240000;
 

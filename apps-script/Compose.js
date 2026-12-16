@@ -29,18 +29,6 @@ function loadPlaybook_() {
   return { blocks, segs, subject: sStr_('Subject line') };
 }
 
-function reEsc_(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
-
-/** First segment whose keyword appears as a whole word/phrase in the title. Override wins. */
-function classify_(rec, segs) {
-  const o = String(rec['Segment override'] || '').trim();
-  if (o) return o;
-  const t = String(rec['Title'] || '').toLowerCase();
-  for (const s of segs) for (const k of s.kws) {
-    if (new RegExp('(^|[^a-z0-9])' + reEsc_(k) + '($|[^a-z0-9])').test(t)) return s.name;
-  }
-  return 'Unassigned';
-}
 
 function fill_(str, rec, seg) {
   const m = {
@@ -53,26 +41,8 @@ function fill_(str, rec, seg) {
   });
 }
 
-const STOP_ = {};
-'that this with from your have been were about their there which would could just into some them they what when where while also very really since over the and for are you was our'
-  .split(' ').forEach(w => { STOP_[w] = 1; });
 
-/**
- * Quality score for an AI line, decided by code (consistent, free):
- * 0 blank · 1 generic · 2 reuses a contact-specific fact · 3 reuses a Recent trigger or Common ground.
- */
-function scoreLine_(line, rec) {
-  if (!String(line || '').trim() || line === NO_FACTS) return 0;
-  const lw = {}; words_(line).forEach(w => { lw[w] = 1; });
-  const hit = f => {
-    const sig = Object.keys(words_(rec[f]).filter(w => w.length > 3 && !STOP_[w]).reduce((o, w) => { o[w] = 1; return o; }, {}));
-    if (!sig.length) return false;
-    return sig.filter(w => lw[w]).length >= Math.min(2, sig.length);
-  };
-  if (hit('Recent trigger') || hit('Common ground')) return 3;
-  if (hit('LinkedIn headline') || hit('Company blurb') || hit('Notes')) return 2;
-  return 1;
-}
+
 
 function evaluate_(rec, pb) {
   const seg = classify_(rec, pb.segs);

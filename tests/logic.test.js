@@ -22,7 +22,7 @@ function env(todayYmd) {
   vm.createContext(box);
   // "today" is fixed so date rules are repeatable: new Date() inside the engine returns noon UTC on todayYmd.
   box.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(todayYmd + 'T12:00:00Z'); } };
-  vm.runInContext(build() + '\n;this.X = { TAB, SETTINGS_DEF, evaluate_, processReplies_, refreshContacts_, isSuppressed_, classifyReply_, emailProblems_, isSkipDate_, parseReturnDate_, isSendDay_, newText_ };', box);
+  vm.runInContext(build() + '\n;this.X = { TAB, SETTINGS_DEF, evaluate_, processReplies_, refreshContacts_, isSuppressed_, classifyReply_, emailProblems_, isSkipDate_, parseReturnDate_, isSendDay_, newText_, buildEmail_, domainOf_, classifyBounce_, parseDays_, classify_, scoreLine_, breakerTripped_, dailyBudget_, followUpReserve_, spreadTarget_, firstEmailCap_, addBiz_, bizBetween_ };', box);
   // A fake spreadsheet: only what the code touches on these paths.
   box.SpreadsheetApp.getActive = () => ({
     getSpreadsheetTimeZone: () => 'UTC',
@@ -163,6 +163,98 @@ test('return dates: ignored when unusable', () => {
   assert.strictEqual(p('Back on February 30'), '');
   assert.strictEqual(p('Back on 4/1/2027'), '');             // numeric: ambiguous, ignored
   assert.strictEqual(p(''), '');
+});
+
+/* ---------- 5. rules that decide who gets what, and how much (numbers worked out by hand) ---------- */
+const j = v => JSON.stringify(v);
+test('bounce breaker: at least 3 bounces, 20 sends and 30%', () => {
+  assert.strictEqual(X.breakerTripped_(20, 6), true);    // exactly 30%
+  assert.strictEqual(X.breakerTripped_(20, 5), false);   // 25%
+  assert.strictEqual(X.breakerTripped_(19, 10), false);  // too few sends to judge
+  assert.strictEqual(X.breakerTripped_(100, 2), false);  // fewer than 3 bounces
+  assert.strictEqual(X.breakerTripped_(100, 30), true);
+});
+test('daily budget and warm-up', () => {
+  assert.strictEqual(X.dailyBudget_(100, false, 20, 8, 3), 100);
+  assert.strictEqual(X.dailyBudget_(100, true, 20, 8, 0), 20);
+  assert.strictEqual(X.dailyBudget_(100, true, 20, 8, 3), 44);
+  assert.strictEqual(X.dailyBudget_(100, true, 20, 8, 20), 100);   // never above the budget
+  assert.strictEqual(X.dailyBudget_(0, true, 20, 8, 3), 0);
+});
+test('follow-up reserve', () => {
+  assert.strictEqual(X.followUpReserve_(100, 10, 10), 10);
+  assert.strictEqual(X.followUpReserve_(20, 10, 10), 10);          // the minimum wins
+  assert.strictEqual(X.followUpReserve_(8, 10, 10), 8);            // never more than the budget
+  assert.strictEqual(X.followUpReserve_(200, 10, 10), 20);         // the percentage wins
+  assert.strictEqual(X.followUpReserve_(100, 10, 25), 25);
+});
+test('even spread across the send window', () => {
+  assert.strictEqual(X.spreadTarget_(100, 10, 0), 10);
+  assert.strictEqual(X.spreadTarget_(100, 10, 0.5), 60);
+  assert.strictEqual(X.spreadTarget_(100, 10, 1), 100);            // capped at the budget
+  assert.strictEqual(X.spreadTarget_(25, 10, 0), 9);
+  assert.strictEqual(X.spreadTarget_(25, 10, 0.34), 17);
+  assert.strictEqual(X.spreadTarget_(10, 0, 0), 1);                // a batch size of 0 counts as 1
+});
+test('first-email cap keeps the follow-up reserve until late in the window', () => {
+  assert.strictEqual(X.firstEmailCap_(100, 10, 0, 0, false), 90);
+  assert.strictEqual(X.firstEmailCap_(100, 10, 30, 0, false), 30); // a manual per-day number lowers it
+  assert.strictEqual(X.firstEmailCap_(100, 10, 200, 0, false), 90);// but cannot raise it past the reserve
+  assert.strictEqual(X.firstEmailCap_(100, 10, 0, 15, true), 85);  // late: unused reserve is released
+});
+test('business-day arithmetic', () => {
+  assert.strictEqual(X.addBiz_('2026-12-18', 1), '2026-12-21');    // Fri + 1 = Mon
+  assert.strictEqual(X.addBiz_('2026-12-18', 3), '2026-12-23');
+  assert.strictEqual(X.bizBetween_('2026-12-15', '2026-12-22'), 5);
+});
+test('email address patterns', () => {
+  assert.strictEqual(X.buildEmail_('first.last', 'Priya', 'Natarajan', 'x.example'), 'priya.natarajan@x.example');
+  assert.strictEqual(X.buildEmail_('first.last', 'José', 'Núñez', 'x.example'), 'jose.nunez@x.example');
+  assert.strictEqual(X.buildEmail_('flast', 'José', 'Núñez', 'x.example'), 'jnunez@x.example');
+  assert.strictEqual(X.buildEmail_('lastf', 'José', 'Núñez', 'x.example'), 'nunezj@x.example');
+  assert.strictEqual(X.buildEmail_('first.last', 'Priya', 'Van Der Berg', 'x.example'), 'priya.berg@x.example');
+  assert.strictEqual(X.buildEmail_('first.last', 'Priya', 'Smith-Jones', 'x.example'), 'priya.smithjones@x.example');
+  assert.strictEqual(X.buildEmail_('first.last', 'Priya', '', 'x.example'), '');       // no last name: only "first" can work
+  assert.strictEqual(X.buildEmail_('first', 'Priya', '', 'x.example'), 'priya@x.example');
+  assert.strictEqual(X.buildEmail_('first.last', 'Priya', 'Natarajan', ''), '');
+});
+test('domains', () => {
+  assert.strictEqual(X.domainOf_('https://www.Acme.com/about'), 'acme.com');
+  assert.strictEqual(X.domainOf_('jo@acme.com'), 'acme.com');
+  assert.strictEqual(X.domainOf_('acme.com:8080/x'), 'acme.com');
+  assert.strictEqual(X.domainOf_('nonsense'), '');
+  assert.strictEqual(X.domainOf_(''), '');
+});
+test('bounce messages', () => {
+  assert.strictEqual(j(X.classifyBounce_('550 5.1.1 The email account does not exist')), j({ kind: 'mailbox', code: '5.1.1' }));
+  assert.strictEqual(j(X.classifyBounce_('452 4.2.2 Mailbox full')), j({ kind: 'temporary', code: '4.2.2' }));
+  assert.strictEqual(j(X.classifyBounce_('550 5.1.2 Bad destination host')), j({ kind: 'domain', code: '5.1.2' }));
+  assert.strictEqual(X.classifyBounce_('Remote server returned: DNS error').kind, 'domain');
+  assert.strictEqual(j(X.classifyBounce_('Message rejected')), j({ kind: 'mailbox', code: '5xx' }));
+});
+test('send days', () => {
+  const keys = s => j(Object.keys(X.parseDays_(s)));
+  assert.strictEqual(keys('Mon-Fri'), j(['1', '2', '3', '4', '5']));
+  assert.strictEqual(keys('Mon,Wed'), j(['1', '3']));
+  assert.strictEqual(keys('Fri-Mon'), j(['1', '5', '6', '7']));   // wraps over the weekend
+  assert.strictEqual(keys('Mon–Fri'), j(['1', '2', '3', '4', '5']));
+  assert.strictEqual(keys('nonsense'), j(['1', '2', '3', '4', '5']));
+});
+test('segment matching: whole words only, override wins', () => {
+  const segs = [{ name: 'Property Manager', kws: ['property manager'] }, { name: 'Head', kws: ['head', 'vp'] }];
+  assert.strictEqual(X.classify_({ Title: 'Senior Property Manager' }, segs), 'Property Manager');
+  assert.strictEqual(X.classify_({ Title: 'Head of Facilities' }, segs), 'Head');
+  assert.strictEqual(X.classify_({ Title: 'Overhead Crane Operator' }, segs), 'Unassigned');   // "head" inside a word does not count
+  assert.strictEqual(X.classify_({ Title: 'VP, Operations' }, segs), 'Head');
+  assert.strictEqual(X.classify_({ Title: 'Chef', 'Segment override': 'Head' }, segs), 'Head');
+});
+test('personal line score: 0 blank, 1 generic, 2 specific fact, 3 recent trigger or common ground', () => {
+  const rec = { 'Recent trigger': 'opened a third plaza in Mississauga', Notes: 'prefers email over calls' };
+  assert.strictEqual(X.scoreLine_('', rec), 0);
+  assert.strictEqual(X.scoreLine_('(no usable facts)', rec), 0);
+  assert.strictEqual(X.scoreLine_('Congrats on opening your third plaza.', rec), 3);
+  assert.strictEqual(X.scoreLine_('Happy to keep it to email, no calls.', { Notes: rec.Notes }), 2);
+  assert.strictEqual(X.scoreLine_('Hope you are well.', rec), 1);
 });
 
 console.log(passed + ' logic tests passed');

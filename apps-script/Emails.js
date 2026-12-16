@@ -4,30 +4,6 @@
  */
 const PATTERNS = ['first.last', 'firstlast', 'flast', 'first', 'f.last', 'firstl', 'first_last', 'last.first', 'lastf', 'last'];
 
-function normName_(s) {
-  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-}
-
-function buildEmail_(pattern, first, last, domain) {
-  const f = normName_(String(first || '').split(/\s+/)[0]);
-  const l = normName_(String(last || '').trim().split(/\s+/).pop());
-  if (!f || !domain) return '';
-  if (!l && pattern !== 'first') return '';
-  const m = {
-    'first.last': f + '.' + l, firstlast: f + l, flast: f[0] + l, first: f, 'f.last': f[0] + '.' + l,
-    firstl: f + (l ? l[0] : ''), first_last: f + '_' + l, 'last.first': l + '.' + f, lastf: l + f[0], last: l,
-  };
-  return m[pattern] ? m[pattern] + '@' + domain : '';
-}
-
-function domainOf_(s) {
-  s = String(s || '').trim().toLowerCase();
-  if (!s) return '';
-  if (s.indexOf('@') !== -1) s = s.split('@').pop();
-  s = s.replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[\/?#:]/)[0];
-  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) ? s : '';
-}
-
 /** true / false / null (could not check). Uses Google's public DNS-over-HTTPS. */
 function hasMx_(domain) {
   try {
@@ -91,13 +67,6 @@ function resolveTests_(ct, co) {
 }
 
 /* ---------- bounces ---------- */
-function classifyBounce_(body) {
-  const code = (String(body).match(/\b([245])\.(\d{1,3})\.(\d{1,3})\b/) || [''])[0];
-  if (/^4\./.test(code)) return { kind: 'temporary', code };
-  if (/^5\.1\.2$|^5\.4\.4$|^5\.4\.14$/.test(code) ||
-      /domain (name )?(not found|couldn'?t be found|does not exist)|no such domain|DNS error|unrouteable/i.test(body)) return { kind: 'domain', code };
-  return { kind: 'mailbox', code: code || '5xx' };
-}
 
 function processBounces_(ct, co) {
   const sent = {};
@@ -181,7 +150,7 @@ function checkBreaker_() {
   // Test emails to new companies (source Testing) are part of the ladder and never count here.
   const sends = ev.filter(e => e.type === 'sent' && /^(Provided|Verified) \| live/.test(e.detail)).length;
   const bounces = ev.filter(e => e.type === 'bounce-mailbox' && /^(Provided|Verified)/.test(e.detail)).length;
-  if (bounces >= 3 && sends >= 20 && bounces / sends >= 0.3) {
+  if (breakerTripped_(sends, bounces)) {
     setSetting_('Sending paused', 'Yes');
     log_('', 'paused', bounces + ' bounces out of ' + sends + ' sends in 24h');
     try {

@@ -130,3 +130,110 @@ function parseReturnDate_(text, todayYmd) {
   if (bizBetween_(todayYmd, ymd) > 85) return '';       // about 120 calendar days
   return ymd;
 }
+
+/* ---------- moved here so Node can test them: names, domains, bounces, days, segments, line scores ---------- */
+
+function normName_(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+}
+
+function buildEmail_(pattern, first, last, domain) {
+  const f = normName_(String(first || '').split(/\s+/)[0]);
+  const l = normName_(String(last || '').trim().split(/\s+/).pop());
+  if (!f || !domain) return '';
+  if (!l && pattern !== 'first') return '';
+  const m = {
+    'first.last': f + '.' + l, firstlast: f + l, flast: f[0] + l, first: f, 'f.last': f[0] + '.' + l,
+    firstl: f + (l ? l[0] : ''), first_last: f + '_' + l, 'last.first': l + '.' + f, lastf: l + f[0], last: l,
+  };
+  return m[pattern] ? m[pattern] + '@' + domain : '';
+}
+
+function domainOf_(s) {
+  s = String(s || '').trim().toLowerCase();
+  if (!s) return '';
+  if (s.indexOf('@') !== -1) s = s.split('@').pop();
+  s = s.replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[\/?#:]/)[0];
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) ? s : '';
+}
+
+function classifyBounce_(body) {
+  const code = (String(body).match(/\b([245])\.(\d{1,3})\.(\d{1,3})\b/) || [''])[0];
+  if (/^4\./.test(code)) return { kind: 'temporary', code };
+  if (/^5\.1\.2$|^5\.4\.4$|^5\.4\.14$/.test(code) ||
+      /domain (name )?(not found|couldn'?t be found|does not exist)|no such domain|DNS error|unrouteable/i.test(body)) return { kind: 'domain', code };
+  return { kind: 'mailbox', code: code || '5xx' };
+}
+
+function parseDays_(s) {
+  const names = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  s = String(s || 'Mon-Fri').toLowerCase().replace(/\s*(-|–|to)\s*/g, '-');
+  const out = {};
+  s.split(/[,;\s]+/).filter(Boolean).forEach(part => {
+    const m = part.split('-');
+    if (m.length === 2) {
+      const a = names.indexOf(m[0].slice(0, 3)), b = names.indexOf(m[1].slice(0, 3));
+      if (a < 0 || b < 0) return;
+      for (let i = a, g = 0; g < 7; i = (i + 1) % 7, g++) { out[i + 1] = 1; if (i === b) break; }
+    } else { const i = names.indexOf(part.slice(0, 3)); if (i >= 0) out[i + 1] = 1; }
+  });
+  return Object.keys(out).length ? out : { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
+}
+
+function reEsc_(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+/** First segment whose keyword appears as a whole word/phrase in the title. Override wins. */
+function classify_(rec, segs) {
+  const o = String(rec['Segment override'] || '').trim();
+  if (o) return o;
+  const t = String(rec['Title'] || '').toLowerCase();
+  for (const s of segs) for (const k of s.kws) {
+    if (new RegExp('(^|[^a-z0-9])' + reEsc_(k) + '($|[^a-z0-9])').test(t)) return s.name;
+  }
+  return 'Unassigned';
+}
+
+/**
+ * Quality score for an AI line, decided by code (consistent, free):
+ * 0 blank · 1 generic · 2 reuses a contact-specific fact · 3 reuses a Recent trigger or Common ground.
+ */
+function scoreLine_(line, rec) {
+  if (!String(line || '').trim() || line === NO_FACTS) return 0;
+  const lw = {}; words_(line).forEach(w => { lw[w] = 1; });
+  const hit = f => {
+    const sig = Object.keys(words_(rec[f]).filter(w => w.length > 3 && !STOP_[w]).reduce((o, w) => { o[w] = 1; return o; }, {}));
+    if (!sig.length) return false;
+    return sig.filter(w => lw[w]).length >= Math.min(2, sig.length);
+  };
+  if (hit('Recent trigger') || hit('Common ground')) return 3;
+  if (hit('LinkedIn headline') || hit('Company blurb') || hit('Notes')) return 2;
+  return 1;
+}
+
+const STOP_ = {};
+'that this with from your have been were about their there which would could just into some them they what when where while also very really since over the and for are you was our'
+  .split(' ').forEach(w => { STOP_[w] = 1; });
+
+/* ---------- send budget, caps and the bounce breaker (numbers in, numbers out) ---------- */
+/** True when too many known addresses bounced: at least 3 bounces, from at least 20 sends, and 30% or more. */
+function breakerTripped_(sends, bounces) { return bounces >= 3 && sends >= 20 && bounces / sends >= 0.3; }
+
+/** Emails allowed today. With warm-up: start + step per business day since the first live send, up to the budget. */
+function dailyBudget_(budget, warmup, start, step, liveDays) {
+  const b = Math.max(0, Math.round(budget));
+  return warmup ? Math.min(b, Math.round(start + step * liveDays)) : b;
+}
+
+/** Slots kept free for follow-ups: the larger of the minimum and pct% of the budget, never more than the budget. */
+function followUpReserve_(eff, minSlots, pct) { return Math.min(eff, Math.max(Math.round(minSlots), Math.ceil(eff * pct / 100))); }
+
+/** How many emails should have gone by now when sending in batches evenly across the window (frac 0 to 1). */
+function spreadTarget_(eff, batch, frac) {
+  const nb = Math.max(1, Math.ceil(eff / Math.max(1, batch)));
+  return Math.min(eff, Math.ceil((Math.floor(frac * nb) + 1) * eff / nb));
+}
+
+/** Most first emails today. Normally the budget minus the follow-up reserve; late in the window the unused reserve is released. */
+function firstEmailCap_(eff, reserve, manual, followUpsSent, release) {
+  return Math.min(manual > 0 ? manual : eff, release ? eff - followUpsSent : eff - reserve);
+}
