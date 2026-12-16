@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..'), outDir = path.join(root, 'sheet-templat
 
 const box = { Utilities: {}, SpreadsheetApp: {}, PropertiesService: {}, Session: {} };
 vm.createContext(box);
-vm.runInContext(build() + '\n;this.__x = { TAB, CONTACT_COLS, COMPANY_COLS, BLOCK_COLS, RECIPE_COLS, LOG_COLS, SETTINGS_DEF, PRESETS_, writeStartHere_ };', box);
+vm.runInContext(build() + '\n;this.__x = { TAB, CONTACT_COLS, COMPANY_COLS, BLOCK_COLS, RECIPE_COLS, DNC_COLS, LOG_COLS, SETTINGS_DEF, PRESETS_, writeStartHere_ };', box);
 const X = box.__x;
 
 // Run writeStartHere_ against a fake sheet that just records the lines.
@@ -35,7 +35,7 @@ write(X.TAB.DASH, [
   ['Mode', 'TEST MODE: every email goes to you', ''], ['Autopilot', 'On', ''],
   ['Sent today', '12 of 20', '9 first emails, 3 follow-ups'], ['Kept for follow-ups each day', 10, 'Unused slots go to first emails late in the window'],
   ['Gmail sends left today', 88, ''], ['Follow-ups due today', 3, ''], ['AI requests today', '4 of 200', 'Gemini'], ['', '', ''],
-  ['Contacts', 6, ''], ['   Ready', 2, ''], ['   Held', 1, ''], ['   Sent', 3, ''], ['', '', ''], ['Forecast', '', ''],
+  ['Contacts', 6, ''], ['   Ready', 2, ''], ['   Held', 1, ''], ['   Sent', 3, ''], ['   Unsubscribed', 0, ''], ['', '', ''], ['Forecast', '', ''],
   ['First emails still to send', 3, ''], ['First emails per day (steady)', 10, 'Warm-up is on: rising each day'], ['', '', ''],
   ['Replies by segment', 'Replied / sent', 'Reply rate'], ['   Property Manager', '1 / 2', '50%'],
 ]);
@@ -62,8 +62,15 @@ write(X.TAB.SEGMENTS, [['Segment', 'Title keywords'].concat(segBlocks)].concat(e
 write(X.TAB.RECIPE, [X.RECIPE_COLS].concat(ex.recipe.slice(0, 3).map((r, i) => [i + 1].concat(r))));
 
 // Settings: header + 3 settings rows from SETTINGS_DEF, with the example playbook's goal and subject.
-const pick = { 'Your name': 'Jordan Rivera (sample)', 'Goal': ex.goal, 'Subject line': ex.subject };
+const pick = { 'Your name': 'Jordan Rivera (sample)', 'Subject line': ex.subject, 'Footer': 'Sample Roofing Ltd, 100 Example St, Toronto ON. Not relevant? Reply "stop" and I will not email you again.' };
 write(X.TAB.SETTINGS, [['Setting', 'Value', 'What it does']].concat(Object.keys(pick).map(k => [k, pick[k], X.SETTINGS_DEF.find(d => d[0] === k)[2]])));
+
+// Do Not Contact: an address, a whole domain (@domain) and a company with no address.
+write(X.TAB.DNC, [X.DNC_COLS,
+  ['lena.park@example.com', 'Northgate Plaza (sample)', 'Asked to stop (reply on 2026-01-05)', '2026-01-05'],
+  ['@oldclient.example', '', 'Existing client: do not cold email anyone here', '2026-01-02'],
+  ['', 'Bayfront Retail Trust', 'Company asked not to be contacted', '2026-01-03'],
+]);
 
 // Event Log
 write(X.TAB.LOG, [X.LOG_COLS,

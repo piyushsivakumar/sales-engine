@@ -1,4 +1,4 @@
 Setting,Value,What it does
 Your name,Jordan Rivera (sample),Sender name on every email.
-Goal,Book a first call with commercial property decision-makers about roof inspections and maintenance.,One sentence: what you want from these emails. The AI reads this.
 Subject line,Roofs at {company},Tokens: {first} {company} {title} {segment}
+Footer,"Sample Roofing Ltd, 100 Example St, Toronto ON. Not relevant? Reply ""stop"" and I will not email you again.","Added under your signature on every email and follow-up: company name, mailing address and an opt-out line. Tokens work."
