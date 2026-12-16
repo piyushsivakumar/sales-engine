@@ -1,0 +1,12 @@
+{
+  "name": "sales-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Template: email outreach engine (Google Apps Script + Google Sheet) with client settings in config/",
+  "scripts": {
+    "test": "node tests/config.test.js",
+    "build": "node scripts/build.js",
+    "sheet-template": "node scripts/make-sheet-template.js"
+  },
+  "license": "UNLICENSED"
+}

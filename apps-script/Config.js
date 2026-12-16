@@ -34,12 +34,12 @@ const SETTINGS_DEF = [
   ['Your name', '', 'Sender name on every email.'],
   ['Signature', '', 'Leave blank to use your Gmail signature.'],
   ['Goal', '', 'One sentence: what you want from these emails. The AI reads this.'],
-  ['Tone and voice', 'Plain, warm, short sentences. No hype.', 'How the AI should sound.'],
-  ['Phrases to avoid', 'I hope this email finds you well; synergy; game-changer', 'The AI never uses these.'],
+  ['Tone and voice', '', 'How the AI should sound.'],
+  ['Phrases to avoid', '', 'The AI never uses these.'],
   ['Subject line', '', 'Tokens: {first} {company} {title} {segment}'],
   ['Follow-ups to send', 1, '0 to 3. Sent in the same thread, only if there is no reply.'],
   ['Follow-up gaps (business days)', '5, 7, 10', 'Business days before follow-up 1, 2 and 3.'],
-  ['Follow-up 1 text', 'Hi {first}, bumping this in case it got buried.', 'Tokens work here too.'],
+  ['Follow-up 1 text', '', 'Tokens work here too.'],
   ['Follow-up 2 text', '', 'Blank = reuse follow-up 1.'],
   ['Follow-up 3 text', '', 'Blank = reuse follow-up 1.'],
   ['Daily send budget', 100, 'Most emails (first + follow-ups) per day. Free Gmail allows about 100, Workspace about 1,500.'],
@@ -66,6 +66,8 @@ const SETTINGS_DEF = [
   ['Test wait (minutes)', 30, 'After the first email to a new company, wait this long for a bounce before trusting its email pattern.'],
   ['Tests before parking a company', 3, 'Email patterns to try before giving up on a company.'],
 ];
+// Client-facing defaults (name, signature, goal, tone, subject, follow-up texts) come from config/settings.js.
+SETTINGS_DEF.forEach(d => { if (Object.prototype.hasOwnProperty.call(CLIENT_SETTINGS, d[0])) d[1] = CLIENT_SETTINGS[d[0]]; });
 
 /* ---------- spreadsheet & time ---------- */
 function ss_() { return SpreadsheetApp.getActive(); }
