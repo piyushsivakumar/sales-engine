@@ -80,11 +80,11 @@ function syncColumns_() {
 
 function setupSheet() {
   const ss = ss_();
-  const order = [TAB.START, TAB.DASH, TAB.CONTACTS, TAB.COMPANIES, TAB.BLOCKS, TAB.SEGMENTS, TAB.RECIPE, TAB.SETTINGS, TAB.DNC, TAB.LOG];
+  const order = [TAB.START, TAB.DASH, TAB.CONTACTS, TAB.COMPANIES, TAB.BLOCKS, TAB.SEGMENTS, TAB.RECIPE, TAB.SETTINGS, TAB.DNC, TAB.ISSUES, TAB.LOG];
   const cols = {};
   cols[TAB.CONTACTS] = CONTACT_COLS; cols[TAB.COMPANIES] = COMPANY_COLS; cols[TAB.BLOCKS] = BLOCK_COLS;
   cols[TAB.SEGMENTS] = ['Segment', 'Title keywords']; cols[TAB.RECIPE] = RECIPE_COLS;
-  cols[TAB.SETTINGS] = ['Setting', 'Value', 'What it does']; cols[TAB.DNC] = DNC_COLS; cols[TAB.LOG] = LOG_COLS;
+  cols[TAB.SETTINGS] = ['Setting', 'Value', 'What it does']; cols[TAB.DNC] = DNC_COLS; cols[TAB.ISSUES] = ISSUE_COLS; cols[TAB.LOG] = LOG_COLS;
   order.forEach(n => {
     const sh = ss.getSheetByName(n) || ss.insertSheet(n);
     const c = cols[n]; if (!c) return;
@@ -117,7 +117,7 @@ function colOf_(sh, name) { return headers_(sh).indexOf(name) + 1; }
 function formatAll_() {
   const ss = ss_(), ink = '#06222e';
   const listRule = (vals) => SpreadsheetApp.newDataValidation().requireValueInList(vals, true).setAllowInvalid(false).build();
-  [TAB.CONTACTS, TAB.COMPANIES, TAB.BLOCKS, TAB.SEGMENTS, TAB.RECIPE, TAB.SETTINGS, TAB.DNC, TAB.LOG].forEach(n => {
+  [TAB.CONTACTS, TAB.COMPANIES, TAB.BLOCKS, TAB.SEGMENTS, TAB.RECIPE, TAB.SETTINGS, TAB.DNC, TAB.ISSUES, TAB.LOG].forEach(n => {
     const sh = ss.getSheetByName(n); if (!sh) return;
     const lc = Math.max(1, headers_(sh).length);
     sh.setFrozenRows(1);
@@ -193,7 +193,7 @@ function writeStartHere_() {
     '7. Read a few Email previews and the Why held column, then Outreach > Turn on autopilot. Test mode sends everything to you first. Set Test mode to No when you are happy.',
     '',
     'Day to day',
-    'Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard shows today\'s sends, what is due and when the list will finish. Anyone who replies asking to stop is added to the Do Not Contact tab and never emailed again; add addresses, @domains or company names there yourself too.',
+    'Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard shows today\'s sends, what is due and when the list will finish. The Issues tab lists anything that has drifted out of step (duplicate contacts, sent emails follow-ups cannot find, bad settings); it is checked once a day. Anyone who replies asking to stop is added to the Do Not Contact tab and never emailed again; add addresses, @domains or company names there yourself too.',
     '',
     'How it protects your inbox',
     '- Small batches across your send window, weekdays only, with a warm-up for new mailboxes.',

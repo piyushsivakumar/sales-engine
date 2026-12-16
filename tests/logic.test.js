@@ -22,7 +22,7 @@ function env(todayYmd) {
   vm.createContext(box);
   // "today" is fixed so date rules are repeatable: new Date() inside the engine returns noon UTC on todayYmd.
   box.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(todayYmd + 'T12:00:00Z'); } };
-  vm.runInContext(build() + '\n;this.X = { TAB, SETTINGS_DEF, evaluate_, processReplies_, refreshContacts_, isSuppressed_, classifyReply_, emailProblems_, isSkipDate_, parseReturnDate_, isSendDay_, newText_, buildEmail_, domainOf_, classifyBounce_, parseDays_, classify_, scoreLine_, breakerTripped_, dailyBudget_, followUpReserve_, spreadTarget_, firstEmailCap_, addBiz_, bizBetween_ };', box);
+  vm.runInContext(build() + '\n;this.X = { TAB, SETTINGS_DEF, evaluate_, processReplies_, refreshContacts_, isSuppressed_, classifyReply_, emailProblems_, isSkipDate_, parseReturnDate_, isSendDay_, newText_, buildEmail_, domainOf_, classifyBounce_, parseDays_, classify_, scoreLine_, breakerTripped_, dailyBudget_, followUpReserve_, spreadTarget_, firstEmailCap_, addBiz_, bizBetween_, findProblems_, checkIntegrity_, integrityText_ };', box);
   // A fake spreadsheet: only what the code touches on these paths.
   box.SpreadsheetApp.getActive = () => ({
     getSpreadsheetTimeZone: () => 'UTC',
@@ -255,6 +255,133 @@ test('personal line score: 0 blank, 1 generic, 2 specific fact, 3 recent trigger
   assert.strictEqual(X.scoreLine_('Congrats on opening your third plaza.', rec), 3);
   assert.strictEqual(X.scoreLine_('Happy to keep it to email, no calls.', { Notes: rec.Notes }), 2);
   assert.strictEqual(X.scoreLine_('Hope you are well.', rec), 1);
+});
+
+/* ---------- 7. integrity check ---------- */
+const healthy = () => ({
+  contacts: [
+    { _row: 2, 'Contact ID': 'C0001', 'First name': 'A', 'Email': 'a@x.example', 'Status': 'Sent', 'Thread ID': 't1', 'Message ID': 'm1', 'Sent at': '2026-01-02', 'Follow-ups sent': 0, 'Next follow-up': '2026-01-09', 'Segment override': 'Owner' },
+    { _row: 3, 'Contact ID': 'C0002', 'First name': 'B', 'Email': 'b@x.example', 'Status': 'Held' },
+    { _row: 4, 'Contact ID': 'C0003', 'First name': 'C', 'Email': 'c@x.example', 'Status': 'Done', 'Thread ID': 't3', 'Message ID': 'm3', 'Sent at': '2026-01-01', 'Follow-ups sent': 1 },
+    { _row: 5 },                                                   // an empty row is ignored
+  ],
+  companies: [{ _row: 2, 'Company': 'Lakeview', 'Pattern status': 'Verified' }, { _row: 3, 'Company': 'Harbourline', 'Pattern status': '' }],
+  segments: [{ name: 'Owner', kws: ['owner'], text: { Problem: 'p' } }, { name: 'Manager', kws: ['manager'], text: { Problem: 'q' } }],
+  blocks: [{ name: 'Greeting', src: 'fixed' }, { name: 'Problem', src: 'segment' }],
+  dnc: [{ email: 'jo@acme.example', _row: 2 }, { email: '@big.example', _row: 3 }, { email: 'small.example', _row: 4 }, { email: '', company: 'Some Co', _row: 5 }],
+  fuCount: 1,
+  settings: { aiProvider: 'Gemini', aiProviders: ['Gemini', 'OpenAI', 'Anthropic', 'Prompt pack'], windowStart: '08:00', windowEnd: '11:00', skipDates: '2026-12-25, 2027-07-01..2027-07-05' },
+});
+const problems = d => X.findProblems_(d).map(p => p.tab + ' ' + p.row + ': ' + p.problem);
+test('a healthy sheet reports nothing', () => { empty(X.findProblems_(healthy())); });
+test('duplicate Contact ID and duplicate email are reported on the second row', () => {
+  const d = healthy(); d.contacts.push({ _row: 6, 'Contact ID': 'C0001', 'First name': 'Z', 'Email': 'A@x.example', 'Status': 'Held' });
+  const p = problems(d);
+  assert.strictEqual(p.length, 2);
+  assert.ok(p.some(x => x.startsWith('Contacts 6') && x.includes('Contact ID C0001 is also on row 2')));
+  assert.ok(p.some(x => x.startsWith('Contacts 6') && x.includes('could be emailed twice')));
+});
+test('unknown status, Sent without ids, without Sent at, and without a next follow-up', () => {
+  const d = healthy();
+  d.contacts.push({ _row: 6, 'Contact ID': 'C0004', 'First name': 'D', 'Email': 'd@x.example', 'Status': 'Sentt' });
+  d.contacts.push({ _row: 7, 'Contact ID': 'C0005', 'First name': 'E', 'Email': 'e@x.example', 'Status': 'Sent', 'Follow-ups sent': 0 });
+  const p = problems(d);
+  assert.ok(p.some(x => x.startsWith('Contacts 6') && x.includes('"Sentt"')));
+  assert.ok(p.some(x => x.startsWith('Contacts 7') && x.includes('no Message ID or Thread ID')));
+  assert.ok(p.some(x => x.startsWith('Contacts 7') && x.includes('Sent at is empty')));
+  assert.ok(p.some(x => x.startsWith('Contacts 7') && x.includes('Next follow-up is empty')));
+  assert.strictEqual(p.length, 4);
+});
+test('no follow-ups configured means an empty Next follow-up is fine', () => {
+  const d = healthy(); d.fuCount = 0; d.contacts[0]['Next follow-up'] = '';
+  empty(X.findProblems_(d));
+});
+test('segment override that is not a segment', () => {
+  const d = healthy(); d.contacts[1]['Segment override'] = 'Ownerr';
+  assert.ok(problems(d)[0].includes('Segment override "Ownerr"'));
+});
+test('duplicate company and bad pattern status', () => {
+  const d = healthy(); d.companies.push({ _row: 4, 'Company': 'LAKEVIEW', 'Pattern status': 'Verifed' });
+  const p = problems(d);
+  assert.strictEqual(p.length, 2);
+  assert.ok(p.some(x => x.startsWith('Companies 4') && x.includes('listed twice (also row 2)')));
+  assert.ok(p.some(x => x.includes('"Verifed"')));
+});
+test('Do Not Contact entries that can never match', () => {
+  const d = healthy(); d.dnc.push({ email: 'acme', _row: 6 }, { email: 'jo at acme', _row: 7 });
+  const p = problems(d);
+  assert.strictEqual(p.length, 2);
+  assert.ok(p.every(x => x.startsWith('Do Not Contact')));
+});
+test('playbook gaps: duplicate names, no keywords, missing segment text', () => {
+  const d = healthy();
+  d.segments.push({ name: 'Owner', kws: [], text: {} });
+  d.blocks.push({ name: 'Greeting', src: 'fixed' });
+  const p = problems(d);
+  assert.ok(p.some(x => x.includes('Segment "Owner" appears more than once')));
+  assert.ok(p.some(x => x.includes('has no title keywords')));
+  assert.ok(p.some(x => x.includes('has no text for "Problem"')));
+  assert.ok(p.some(x => x.includes('Block "Greeting" appears more than once')));
+});
+test('bad settings: AI provider, send window, skip dates', () => {
+  const d = healthy(); Object.assign(d.settings, { aiProvider: 'Gemin', windowStart: 'soon', windowEnd: '7:00', skipDates: '2026-12-25, tomorrow, 2027-1-5' });
+  const p = problems(d);
+  assert.ok(p.some(x => x.includes('AI provider "Gemin"')));
+  assert.ok(p.some(x => x.includes('Send window start "soon" is not a time')));
+  assert.ok(p.some(x => x.includes('"tomorrow"')) && p.some(x => x.includes('"2027-1-5"')));
+  const e = healthy(); Object.assign(e.settings, { windowStart: '11:00', windowEnd: '08:00' });
+  assert.ok(problems(e)[0].includes('is not after the start'));
+});
+
+/* the engine side: read the tabs, write the Issues tab, remember the count (fake in-memory workbook) */
+function fakeSheet(grid) {
+  return {
+    grid,
+    getLastRow: () => grid.length,
+    getLastColumn: () => Math.max(1, ...grid.map(r => r.length)),
+    getRange: (r, c, nr = 1, nc = 1) => ({
+      getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, k) => { const v = (grid[r - 1 + i] || [])[c - 1 + k]; return v === undefined ? '' : v; })),
+      setValues(v) { v.forEach((row, i) => row.forEach((x, k) => { (grid[r - 1 + i] = grid[r - 1 + i] || [])[c - 1 + k] = x; })); return this; },
+    }),
+    clearContents: () => { grid.length = 0; },
+  };
+}
+function workbook(contactRows) {
+  const w = env('2026-12-15');
+  const tabs = {
+    'Contacts': fakeSheet([['Contact ID', 'First name', 'Email', 'Company', 'Status', 'Message ID', 'Thread ID', 'Sent at', 'Follow-ups sent', 'Next follow-up', 'Segment override']].concat(contactRows)),
+    'Companies': fakeSheet([['Company', 'Pattern status'], ['Lakeview', 'Verified']]),
+    'Email Blocks': fakeSheet([['Order', 'Block', 'Source', 'Fixed text', 'AI instruction', 'Max words', 'Min score'], [1, 'Greeting', 'Fixed', 'Hi {first},', '', '', '']]),
+    'Segments': fakeSheet([['Segment', 'Title keywords'], ['Owner', 'owner, founder']]),
+    'Do Not Contact': fakeSheet([['Email or domain', 'Company', 'Reason', 'Added']]),
+  };
+  w.tabs = tabs;
+  w.box.SpreadsheetApp.getActive = () => ({ getSpreadsheetTimeZone: () => 'UTC', getSheetByName: n => tabs[n] || null, insertSheet: n => (tabs[n] = fakeSheet([])) });
+  w.check = () => vm.runInContext('checkIntegrity_()', w.box);
+  return w;
+}
+test('checkIntegrity_ on a healthy workbook writes "No problems found" and remembers 0', () => {
+  const w = workbook([['C0001', 'Ann', 'ann@x.example', 'Lakeview', 'Held', '', '', '', '', '', '']]);
+  assert.strictEqual(vm.runInContext('integrityText_()', w.box), 'Not checked yet');
+  assert.strictEqual(w.check(), 0);
+  assert.strictEqual(j(w.tabs['Issues'].grid[0]), j(['Checked', 'Tab', 'Row', 'Contact ID', 'Problem', 'How to fix']));
+  assert.strictEqual(w.tabs['Issues'].grid[1][4], 'No problems found');
+  assert.strictEqual(vm.runInContext('integrityText_()', w.box), 'None');
+});
+test('checkIntegrity_ lists problems with their sheet row and rewrites the tab each time', () => {
+  const w = workbook([
+    ['C0001', 'Ann', 'ann@x.example', 'Lakeview', 'Held', '', '', '', '', '', ''],
+    ['C0002', 'Ann', 'ANN@x.example', 'Lakeview', 'Held', '', '', '', '', '', ''],
+    ['C0003', 'Bo', 'bo@x.example', 'Lakeview', 'Sent', '', '', '', 0, '', ''],
+  ]);
+  assert.strictEqual(w.check(), 4);                        // duplicate email; Sent with no ids, no Sent at, no Next follow-up
+  const g = w.tabs['Issues'].grid;
+  assert.strictEqual(g.length, 5);                         // header + 4
+  assert.strictEqual(g[1][1], 'Contacts'); assert.strictEqual(g[1][2], 3);   // the duplicate is on sheet row 3
+  assert.strictEqual(vm.runInContext('integrityText_()', w.box), '4: see the Issues tab');
+  w.tabs['Contacts'].grid.splice(2, 2);                    // remove the two bad rows
+  assert.strictEqual(w.check(), 0);
+  assert.strictEqual(w.tabs['Issues'].grid.length, 2);     // old problems are gone
 });
 
 console.log(passed + ' logic tests passed');

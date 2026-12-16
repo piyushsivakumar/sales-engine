@@ -19,7 +19,7 @@ vm.createContext(box);
 vm.runInContext(code + '\n;this.__x = { TAB, SETTINGS_DEF, CLIENT_SETTINGS, PRESETS_, BLOCK_COLS, CONTACT_COLS, COMPANY_COLS, RECIPE_COLS, LOG_COLS, CONTEXT_FIELDS };', box);
 const { TAB, SETTINGS_DEF, CLIENT_SETTINGS, PRESETS_, CONTEXT_FIELDS } = box.__x;
 
-test('built file loads', () => assert.ok(Object.keys(TAB).length === 10));
+test('built file loads', () => assert.ok(Object.keys(TAB).length === 11));
 test('every CLIENT_SETTINGS key is a real setting and reaches SETTINGS_DEF', () => {
   Object.keys(CLIENT_SETTINGS).forEach(k => {
     const d = SETTINGS_DEF.find(x => x[0] === k);

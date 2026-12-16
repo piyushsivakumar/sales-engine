@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..'), outDir = path.join(root, 'sheet-templat
 
 const box = { Utilities: {}, SpreadsheetApp: {}, PropertiesService: {}, Session: {} };
 vm.createContext(box);
-vm.runInContext(build() + '\n;this.__x = { TAB, CONTACT_COLS, COMPANY_COLS, BLOCK_COLS, RECIPE_COLS, DNC_COLS, LOG_COLS, SETTINGS_DEF, PRESETS_, writeStartHere_ };', box);
+vm.runInContext(build() + '\n;this.__x = { TAB, CONTACT_COLS, COMPANY_COLS, BLOCK_COLS, RECIPE_COLS, DNC_COLS, ISSUE_COLS, LOG_COLS, SETTINGS_DEF, PRESETS_, writeStartHere_ };', box);
 const X = box.__x;
 
 // Run writeStartHere_ against a fake sheet that just records the lines.
@@ -32,7 +32,7 @@ write(X.TAB.START, [['Start Here']].concat(startLines.map(l => [l])));
 // Dashboard: the labels updateDashboard_ writes in Engine.js, with invented numbers.
 write(X.TAB.DASH, [
   ['Outreach Engine', '', 'Updated Mon Jan 5, 09:30'], ['', '', ''], ['Sending', '', ''],
-  ['Mode', 'TEST MODE: every email goes to you', ''], ['Autopilot', 'On', ''],
+  ['Mode', 'TEST MODE: every email goes to you', ''], ['Autopilot', 'On', ''], ['Sheet problems', '2: see the Issues tab', 'Checked once a day. Outreach > Check the sheet for problems'],
   ['Sent today', '12 of 20', '9 first emails, 3 follow-ups'], ['Kept for follow-ups each day', 10, 'Unused slots go to first emails late in the window'],
   ['Gmail sends left today', 88, ''], ['Follow-ups due today', 3, ''], ['AI requests today', '4 of 200', 'Gemini'], ['', '', ''],
   ['Contacts', 6, ''], ['   Ready', 2, ''], ['   Held', 1, ''], ['   Sent', 3, ''], ['   Unsubscribed', 0, ''], ['', '', ''], ['Forecast', '', ''],
@@ -70,6 +70,13 @@ write(X.TAB.DNC, [X.DNC_COLS,
   ['lena.park@example.com', 'Northgate Plaza (sample)', 'Asked to stop (reply on 2026-01-05)', '2026-01-05'],
   ['@oldclient.example', '', 'Existing client: do not cold email anyone here', '2026-01-02'],
   ['', 'Bayfront Retail Trust', 'Company asked not to be contacted', '2026-01-03'],
+]);
+
+// Issues: what the daily integrity check writes (invented rows).
+write(X.TAB.ISSUES, [X.ISSUE_COLS,
+  ['2026-01-06 09:00', 'Contacts', 7, 'C0005', 'priya.natarajan@example.com is also on row 2: this person could be emailed twice', 'Delete one of the two rows'],
+  ['2026-01-06 09:00', 'Contacts', 9, 'C0008', 'Status is Sent but there is no Message ID or Thread ID: follow-ups and reply detection cannot find this email', 'If it was never sent, clear Status. If it was sent, follow up by hand and set Status to Done'],
+  ['2026-01-06 09:00', 'Settings', '', '', 'Skip dates has "tomorrow", which is not YYYY-MM-DD or a range YYYY-MM-DD..YYYY-MM-DD', 'Fix or delete it; it is being ignored'],
 ]);
 
 // Event Log

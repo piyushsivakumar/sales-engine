@@ -12,7 +12,7 @@ Set up (about 30 minutes)
 "7. Read a few Email previews and the Why held column, then Outreach > Turn on autopilot. Test mode sends everything to you first. Set Test mode to No when you are happy."
 
 Day to day
-"Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard shows today's sends, what is due and when the list will finish. Anyone who replies asking to stop is added to the Do Not Contact tab and never emailed again; add addresses, @domains or company names there yourself too."
+"Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard shows today's sends, what is due and when the list will finish. The Issues tab lists anything that has drifted out of step (duplicate contacts, sent emails follow-ups cannot find, bad settings); it is checked once a day. Anyone who replies asking to stop is added to the Do Not Contact tab and never emailed again; add addresses, @domains or company names there yourself too."
 
 How it protects your inbox
 "- Small batches across your send window, weekdays only, with a warm-up for new mailboxes."
@@ -23,4 +23,4 @@ How it protects your inbox
 - An out-of-office reply that says when the person is back moves the follow-up to that day.
 
 "Disclaimer: you are responsible for how you use this tool, including the anti-spam and privacy laws where you and your contacts are (for example CASL in Canada, CAN-SPAM in the US, GDPR in the EU). Use at your own risk."
-Version 1.1.0
+Version 1.2.0

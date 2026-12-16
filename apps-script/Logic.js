@@ -237,3 +237,82 @@ function spreadTarget_(eff, batch, frac) {
 function firstEmailCap_(eff, reserve, manual, followUpsSent, release) {
   return Math.min(manual > 0 ? manual : eff, release ? eff - followUpsSent : eff - reserve);
 }
+
+/* ---------- integrity check: things that have drifted out of step and will not fix themselves ---------- */
+const STATUSES_ = ['', 'New', 'Held', 'Ready', 'Waiting on test', 'Sent', 'Replied', 'Done', 'Bounced', 'Unsubscribed', 'Parked'];
+const PATTERN_STATUSES_ = ['', 'Unknown', 'Testing', 'Verified', 'Parked'];
+
+/**
+ * d = { contacts, companies, segments: [{name, kws, text}], blocks: [{name, src}], dnc: [{email, company, _row}],
+ *       fuCount, settings: { aiProvider, aiProviders, windowStart, windowEnd, skipDates } }
+ * Returns [{ tab, row, id, problem, fix }]. Rows are sheet row numbers (from `_row`). Empty list = healthy.
+ */
+function findProblems_(d) {
+  const out = [];
+  const add = (tab, row, id, problem, fix) => out.push({ tab, row, id: id || '', problem, fix });
+  const segByName = {}; (d.segments || []).forEach(s => { segByName[s.name] = 1; });
+
+  // Contacts
+  const seenId = {}, seenEmail = {};
+  (d.contacts || []).filter(r => !isBlankRow_(r)).forEach(r => {
+    const id = String(r['Contact ID'] || '').trim(), st = String(r['Status'] || '').trim();
+    const em = String(r['Email'] || '').trim().toLowerCase();
+    const T = 'Contacts';
+    if (id) {
+      if (seenId[id]) add(T, r._row, id, 'Contact ID ' + id + ' is also on row ' + seenId[id], 'Clear this Contact ID cell; the engine gives it a new one on its next run');
+      else seenId[id] = r._row;
+    }
+    if (em) {
+      if (seenEmail[em]) add(T, r._row, id, em + ' is also on row ' + seenEmail[em] + ': this person could be emailed twice', 'Delete one of the two rows');
+      else seenEmail[em] = r._row;
+    }
+    if (STATUSES_.indexOf(st) === -1) add(T, r._row, id, 'Status "' + st + '" is not one the engine knows', 'Clear the Status cell and the engine will work it out again');
+    if (st === 'Sent') {
+      if (!String(r['Message ID'] || '').trim() || !String(r['Thread ID'] || '').trim()) add(T, r._row, id, 'Status is Sent but there is no Message ID or Thread ID: follow-ups and reply detection cannot find this email', 'If it was never sent, clear Status. If it was sent, follow up by hand and set Status to Done');
+      if (!r['Sent at']) add(T, r._row, id, 'Status is Sent but Sent at is empty', 'Fill in Sent at, or clear Status if it was never sent');
+      if (d.fuCount > 0 && (Number(r['Follow-ups sent']) || 0) < d.fuCount && !dstr_(r['Next follow-up'])) add(T, r._row, id, 'A follow-up is still owed but Next follow-up is empty, so none will be sent', 'Type a date (YYYY-MM-DD) in Next follow-up');
+    }
+    const so = String(r['Segment override'] || '').trim();
+    if (so && !segByName[so]) add(T, r._row, id, 'Segment override "' + so + '" is not in the Segments tab', 'Fix the spelling (use the dropdown) or add the segment');
+  });
+
+  // Companies
+  const coSeen = {};
+  (d.companies || []).forEach(c => {
+    const name = String(c['Company'] || '').trim(); if (!name) return;
+    const k = key_(name), ps = String(c['Pattern status'] || '').trim();
+    if (coSeen[k]) add('Companies', c._row, '', 'Company "' + name + '" is listed twice (also row ' + coSeen[k] + '): the engine only uses the first', 'Delete or merge the duplicate row');
+    else coSeen[k] = c._row;
+    if (PATTERN_STATUSES_.indexOf(ps) === -1) add('Companies', c._row, '', 'Pattern status "' + ps + '" is not Unknown, Testing, Verified or Parked', 'Pick a value from the dropdown');
+  });
+
+  // Do Not Contact
+  (d.dnc || []).forEach(x => {
+    const e = String(x.email || '').trim();
+    if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !/^@?[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(e)) add('Do Not Contact', x._row, '', '"' + e + '" is not an address, an @domain or a domain, so it will never match anyone', 'Use jo@acme.com, @acme.com or acme.com, or leave it blank and fill in Company');
+  });
+
+  // Playbook: Segments and Email Blocks
+  const names = {};
+  (d.segments || []).forEach(s => {
+    if (names[s.name]) add('Segments', '', '', 'Segment "' + s.name + '" appears more than once', 'Rename or delete the duplicate'); names[s.name] = 1;
+    if (!s.kws || !s.kws.length) add('Segments', '', '', 'Segment "' + s.name + '" has no title keywords, so only Segment override can put someone in it', 'Add keywords such as "director, head"');
+    (d.blocks || []).filter(b => b.src === 'segment').forEach(b => {
+      if (!String((s.text || {})[b.name] || '').trim()) add('Segments', '', '', 'Segment "' + s.name + '" has no text for "' + b.name + '": its contacts will be held', 'Write the "' + b.name + '" line for this segment');
+    });
+  });
+  const bnames = {};
+  (d.blocks || []).forEach(b => { if (bnames[b.name]) add('Email Blocks', '', '', 'Block "' + b.name + '" appears more than once', 'Rename or delete the duplicate'); bnames[b.name] = 1; });
+
+  // Settings
+  const s = d.settings || {};
+  if (s.aiProvider && (s.aiProviders || []).indexOf(s.aiProvider) === -1) add('Settings', '', '', 'AI provider "' + s.aiProvider + '" is not one of ' + (s.aiProviders || []).join(', '), 'Pick a value from the dropdown');
+  const w0 = hm_(s.windowStart, -1), w1 = hm_(s.windowEnd, -1);
+  if (w0 < 0) add('Settings', '', '', 'Send window start "' + s.windowStart + '" is not a time', 'Use 24-hour time such as 08:00');
+  if (w1 < 0) add('Settings', '', '', 'Send window end "' + s.windowEnd + '" is not a time', 'Use 24-hour time such as 11:00');
+  if (w0 >= 0 && w1 >= 0 && w1 <= w0) add('Settings', '', '', 'Send window end (' + s.windowEnd + ') is not after the start (' + s.windowStart + ')', 'Set an end time later than the start');
+  String(s.skipDates || '').split(/[,;\s]+/).filter(Boolean).forEach(p => {
+    if (!/^\d{4}-\d{2}-\d{2}(\.\.\d{4}-\d{2}-\d{2})?$/.test(p)) add('Settings', '', '', 'Skip dates has "' + p + '", which is not YYYY-MM-DD or a range YYYY-MM-DD..YYYY-MM-DD', 'Fix or delete it; it is being ignored');
+  });
+  return out;
+}

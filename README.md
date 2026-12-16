@@ -67,6 +67,15 @@ These are the same steps the sheet shows its user (the text comes from `apps-scr
 Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard tab shows
 today's sends, what is due and when the list will finish.
 
+**Issues.** Once a day, and any time from **Outreach > Check the sheet for problems**, the engine looks for things that
+have drifted out of step and will not fix themselves, and lists each one on the **Issues** tab with its row and how
+to fix it. It checks for: duplicate Contact IDs or email addresses (a person emailed twice), a Status the engine does
+not know, a Sent email with no Message ID or Thread ID (follow-ups cannot find it), a Sent row with no Sent at or no
+Next follow-up, a Segment override naming a segment that does not exist, duplicate companies or a bad Pattern status,
+Do Not Contact entries that can never match, segments with no text for a block (those contacts are held), duplicate
+segment or block names, and bad settings (AI provider, send window, skip dates). The Dashboard shows the count. The
+check only reports; it never changes your data.
+
 **Do Not Contact.** Anyone who replies asking to stop ("unsubscribe", "remove me", "stop emailing me") is marked
 Unsubscribed and added to the **Do Not Contact** tab, and is never emailed again. You can add rows yourself: an
 address (`jo@acme.com`), a whole domain (`@acme.com`), or a company name with no address. The list is checked
@@ -88,9 +97,10 @@ before every first email and every follow-up.
 
 ## Upgrading a sheet that already runs an older version
 
-Version 1.1.0 added the Do Not Contact tab, the Footer, the email limits and Skip dates. In the live sheet: paste the
+Version 1.1.0 added the Do Not Contact tab, the Footer, the email limits and Skip dates. Version 1.2.0 added the
+Issues tab and the daily check. In the live sheet: paste the
 new `dist/Code.gs`, reload, then run **Outreach > 1. Set up or repair the sheet** once. That adds the new tab and
-the new Settings rows without touching your contacts or playbook. **Require footer** defaults to Yes, so until you
+the new Settings rows (and the Issues tab) without touching your contacts or playbook. **Require footer** defaults to Yes, so until you
 fill in the Footer setting every email shows "Footer is empty" in Why held. Set it to No only if you have a reason to.
 
 ## Changing a client's setup later

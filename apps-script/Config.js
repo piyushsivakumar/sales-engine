@@ -7,11 +7,11 @@
  *             Research Recipe, Settings text fields, and the context columns on each contact.
  * The code never makes judgement calls; the AI never does repetitive work by hand.
  */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 
 const TAB = {
   START: 'Start Here', DASH: 'Dashboard', CONTACTS: 'Contacts', COMPANIES: 'Companies',
-  BLOCKS: 'Email Blocks', SEGMENTS: 'Segments', RECIPE: 'Research Recipe', SETTINGS: 'Settings', DNC: 'Do Not Contact', LOG: 'Event Log',
+  BLOCKS: 'Email Blocks', SEGMENTS: 'Segments', RECIPE: 'Research Recipe', SETTINGS: 'Settings', DNC: 'Do Not Contact', ISSUES: 'Issues', LOG: 'Event Log',
 };
 
 const CONTEXT_FIELDS = ['Company blurb', 'LinkedIn headline', 'Recent trigger', 'Common ground', 'Notes'];
@@ -28,6 +28,7 @@ const COMPANY_COLS = ['Company', 'Domain', 'Website', 'Email pattern', 'Pattern 
 const BLOCK_COLS = ['Order', 'Block', 'Source', 'Fixed text', 'AI instruction', 'Max words', 'Min score'];
 const RECIPE_COLS = ['Step', 'Type', 'What to look at', 'Fills field', 'Keywords'];
 const DNC_COLS = ['Email or domain', 'Company', 'Reason', 'Added'];
+const ISSUE_COLS = ['Checked', 'Tab', 'Row', 'Contact ID', 'Problem', 'How to fix'];
 const LOG_COLS = ['When', 'Contact ID', 'Type', 'Detail'];
 
 // [Setting, default, what it does, allowed values]

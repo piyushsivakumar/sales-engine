@@ -1,0 +1,4 @@
+Checked,Tab,Row,Contact ID,Problem,How to fix
+2026-01-06 09:00,Contacts,7,C0005,priya.natarajan@example.com is also on row 2: this person could be emailed twice,Delete one of the two rows
+2026-01-06 09:00,Contacts,9,C0008,Status is Sent but there is no Message ID or Thread ID: follow-ups and reply detection cannot find this email,"If it was never sent, clear Status. If it was sent, follow up by hand and set Status to Done"
+2026-01-06 09:00,Settings,,,"Skip dates has ""tomorrow"", which is not YYYY-MM-DD or a range YYYY-MM-DD..YYYY-MM-DD",Fix or delete it; it is being ignored

@@ -18,6 +18,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Preview selected contact to my inbox', 'previewSelected')
     .addItem('Refresh statuses and dashboard', 'refreshNow')
+    .addItem('Check the sheet for problems', 'checkSheet')
     .addSeparator()
     .addItem('Turn on autopilot', 'startAutopilot')
     .addItem('Turn off autopilot', 'stopAutopilot')
@@ -45,6 +46,10 @@ function runEngine() {
     checkBreaker_(); flushLog_();
     if (sYes_('Auto-write new contacts') && aiReady_()) {
       try { generateLines_(2); } catch (e) { log_('', 'ai-error', e.message); flushLog_(); }
+    }
+    if (props_().getProperty('integrityDay') !== today_()) {
+      try { log_('', 'integrity', checkIntegrity_() + ' problem(s) found'); } catch (e) { log_('', 'error', 'integrity check: ' + e.message); }
+      flushLog_();
     }
     updateDashboard_();
   } finally { lock.releaseLock(); }
@@ -163,6 +168,7 @@ function updateDashboard_() {
     ['Sending', '', ''],
     ['Mode', sYes_('Test mode') ? 'TEST MODE: every email goes to you' : 'Live', ''],
     ['Autopilot', auto ? (sYes_('Sending paused') ? 'On, but first emails are PAUSED (bounces). Outreach > Resume sending' : 'On') : 'Off: Outreach > Turn on autopilot', ''],
+    ['Sheet problems', integrityText_(), 'Checked once a day. Outreach > Check the sheet for problems'],
     ['Sent today', c.total + ' of ' + eff, c.first + ' first emails, ' + c.fu + ' follow-ups'],
     ['Kept for follow-ups each day', R, 'Unused slots go to first emails late in the window'],
     ['Gmail sends left today', quota, ''],
@@ -186,4 +192,41 @@ function updateDashboard_() {
   segRows.forEach(s => rows.push(['   ' + s, seg[s].rep + ' / ' + seg[s].sent, Math.round(seg[s].rep / seg[s].sent * 100) + '%']));
   sh.clearContents();
   sh.getRange(1, 1, rows.length, 3).setValues(rows);
+}
+/* ---------- integrity check ---------- */
+function integrityText_() {
+  const n = props_().getProperty('integrityCount');
+  return n === null ? 'Not checked yet' : Number(n) ? n + ': see the Issues tab' : 'None';
+}
+
+/** Looks for things that drifted out of step (duplicates, orphans, bad values), writes them to the Issues tab. Returns the count. */
+function checkIntegrity_() {
+  SET_ = null; DNC_ = null;
+  const ss = ss_();
+  const ct = readTable_(TAB.CONTACTS), co = readTable_(TAB.COMPANIES), pb = loadPlaybook_();
+  const dncT = ss.getSheetByName(TAB.DNC) ? readTable_(TAB.DNC) : { recs: [] };
+  const ai = SETTINGS_DEF.find(x => x[0] === 'AI provider');
+  const found = findProblems_({
+    contacts: ct.recs, companies: co.recs, segments: pb.segs, blocks: pb.blocks, fuCount: fuCount_(),
+    dnc: dncT.recs.map(r => ({ email: r['Email or domain'], company: r['Company'], _row: r._row })),
+    settings: { aiProvider: sStr_('AI provider'), aiProviders: ai ? ai[3] : [], windowStart: sStr_('Send window start'), windowEnd: sStr_('Send window end'), skipDates: sStr_('Skip dates') },
+  });
+  const MAX = 200, when = now_();
+  const rows = found.slice(0, MAX).map(f => [when, f.tab, f.row, f.id, f.problem, f.fix]);
+  if (found.length > MAX) rows.push([when, '', '', '', '...and ' + (found.length - MAX) + ' more. Fix these first, then check again.', '']);
+  if (!rows.length) rows.push([when, '', '', '', 'No problems found', '']);
+  const sh = ss.getSheetByName(TAB.ISSUES) || ss.insertSheet(TAB.ISSUES);
+  sh.clearContents();
+  sh.getRange(1, 1, 1, ISSUE_COLS.length).setValues([ISSUE_COLS]);
+  sh.getRange(2, 1, rows.length, ISSUE_COLS.length).setValues(rows);
+  props_().setProperty('integrityDay', today_());
+  props_().setProperty('integrityCount', String(found.length));
+  return found.length;
+}
+
+function checkSheet() {
+  let n;
+  try { n = checkIntegrity_(); } catch (e) { ui_().alert('Could not check: ' + e.message); return; }
+  updateDashboard_();
+  ui_().alert(n ? n + ' problem(s) found. See the Issues tab for each one and how to fix it.' : 'No problems found.');
 }
