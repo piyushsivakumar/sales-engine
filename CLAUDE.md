@@ -12,8 +12,11 @@ A template for a Google Sheets + Apps Script email outreach engine. It is copied
 - Anything specific to a client (names, domains, senders, templates, targeting, tone rules) goes in `config/`.
   Code in `apps-script/` must stay generic: it reads client values from `CLIENT_SETTINGS` (config/settings.js) and
   `PRESETS_` (config/presets.js), or from the sheet's own tabs. Do not hard-code a client's details in code.
-- Pure rules with no Google calls (Do Not Contact matching, reply classification, email checks, skip dates,
-  out-of-office dates) live in `apps-script/Logic.js` so `tests/logic.test.js` can run them in Node. Put new rules there.
+- Pure rules with no Google calls live in `apps-script/Logic.js` so `tests/logic.test.js` can run them in Node: Do Not
+  Contact matching, reply classification, email checks, skip dates, out-of-office dates, the daily budget, warm-up,
+  follow-up reserve and send spreading, the bounce breaker, email patterns, domains, bounce codes, send days, segment
+  matching and line scores. Put new rules there as functions of plain values; the engine files read the sheet and
+  settings, call them, and write the result back. Add a test for every new rule, with the expected value worked out by hand.
 - `apps-script/*.js` share one global scope and are joined by `scripts/build.js` with config first. A new engine file
   must be added to the `FILES` list in `scripts/build.js` (`npm test` fails if one is missing).
 - After changing code or config: `npm test` must pass, then `npm run build`. If tab columns or sample playbooks
