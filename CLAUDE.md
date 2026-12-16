@@ -19,6 +19,8 @@ A template for a Google Sheets + Apps Script email outreach engine. It is copied
   settings, call them, and write the result back. Add a test for every new rule, with the expected value worked out by hand.
 - `apps-script/*.js` share one global scope and are joined by `scripts/build.js` with config first. A new engine file
   must be added to the `FILES` list in `scripts/build.js` (`npm test` fails if one is missing).
+- GitHub runs `npm test`, `npm run build` and a `sheet-template` drift check on every push (`.github/workflows/test.yml`).
+  Keep it green.
 - After changing code or config: `npm test` must pass, then `npm run build`. If tab columns or sample playbooks
   changed, run `npm run sheet-template` and commit the CSVs.
 - Tab names and column lists are constants at the top of `apps-script/Config.js`. The sheet is read by header name,
@@ -28,6 +30,8 @@ A template for a Google Sheets + Apps Script email outreach engine. It is copied
 
 - Commit secrets (.env, API keys, passwords, OAuth tokens, `.clasprc.json`) or real contacts and exports. Sample
   rows are invented: `example.com` addresses, `(sample)` names.
+- Make `.github/workflows/deploy.yml` run automatically (it must stay manual with a reviewer-approved environment), or put a
+  token, Script ID or `.clasprc.json` in the repo. Deploy secrets live in GitHub secrets only.
 - Run `clasp push`, or change a live sheet, its Apps Script, Gmail settings or Drive files, without asking the owner
   first. Pushing replaces the whole project. Never delete or overwrite live data or templates without their OK.
 - Weaken a send safeguard to make something work: test mode default, held emails with leftover placeholders,

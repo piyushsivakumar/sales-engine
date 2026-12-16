@@ -99,6 +99,36 @@ The live values are in the sheet's **Settings, Email Blocks, Segments and Resear
 Re-pasting `dist/Code.gs` does not overwrite them. When you change them in the sheet, update `config/` to match so
 the repository stays true. Pasting code is only needed when the code or the starting config changed.
 
+## Automatic checks on GitHub
+
+Every push and pull request runs `.github/workflows/test.yml`: `npm test`, `npm run build`, and a check that
+`sheet-template/` matches the code. It needs no secrets and never touches Google. A red cross on a commit means
+something above failed; open the run to see which step.
+
+## Optional: deploy from GitHub
+
+`.github/workflows/deploy.yml` can push the built script to a client's Apps Script project for you. It is **manual
+only** (it never runs on push) and does the same as pasting `dist/Code.gs` yourself: it replaces the project's
+code and manifest, and leaves the sheet's tabs, settings and contacts alone. Set it up once per client repository:
+
+1. On your computer, sign in as the sending Google account: `clasp login`. This writes `~/.clasprc.json`.
+2. Add the token as a repository secret (this keeps it out of the repo and out of logs):
+   ```bash
+   gh secret set CLASPRC_JSON < ~/.clasprc.json
+   ```
+3. Add the project's Script ID (Apps Script > Project Settings) as a repository variable:
+   ```bash
+   gh variable set SCRIPT_ID --body "PASTE-THE-SCRIPT-ID"
+   ```
+4. In GitHub: Settings > Environments > New environment, name it `apps-script-live`, and tick **Required reviewers**
+   (add yourself). Every deploy then waits for your approval.
+5. To deploy: Actions tab > "Deploy to Apps Script (manual)" > Run workflow > type `deploy`. It runs the tests, builds,
+   waits for approval, then pushes.
+
+The token lets GitHub edit that Google account's Apps Script projects, so use the sending account's own login and
+treat the secret like a password. To cut access, delete the secret and remove the app at
+myaccount.google.com/permissions.
+
 ## Keys and privacy
 
 The engine runs inside Google and needs no keys in this repository. Do not commit API keys, `.env` files, real
@@ -114,4 +144,5 @@ You are responsible for how you use this tool, including anti-spam and privacy l
 - Keep `APP_VERSION` in `apps-script/Config.js` and `version` in `package.json` in step.
 - Link the code to Apps Script with clasp if you prefer: copy `.clasp.json.example` to `.clasp.json`, set the script
   ID, run `npm run build`, then `clasp push` (this replaces the project's files with `dist/`, so only do it on a
-  sheet you mean to update).
+  sheet you mean to update). Or use the manual deploy workflow above.
+- Keep the GitHub test workflow green. If you add a command to `npm test`, it runs there automatically.

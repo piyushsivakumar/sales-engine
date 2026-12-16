@@ -1,0 +1,23 @@
+name: Test
+# Runs on every push and pull request. Needs no secrets and never touches Google.
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run tests
+        run: npm test
+      - name: Build dist/Code.gs
+        run: npm run build
+      - name: Check sheet-template is up to date
+        run: |
+          npm run sheet-template
+          git diff --exit-code -- sheet-template || { echo "sheet-template/ is out of date: run 'npm run sheet-template' and commit the CSVs"; exit 1; }
