@@ -12,6 +12,8 @@ A template for a Google Sheets + Apps Script email outreach engine. It is copied
 - Anything specific to a client (names, domains, senders, templates, targeting, tone rules) goes in `config/`.
   Code in `apps-script/` must stay generic: it reads client values from `CLIENT_SETTINGS` (config/settings.js) and
   `PRESETS_` (config/presets.js), or from the sheet's own tabs. Do not hard-code a client's details in code.
+- Pure rules with no Google calls (Do Not Contact matching, reply classification, email checks, skip dates,
+  out-of-office dates) live in `apps-script/Logic.js` so `tests/logic.test.js` can run them in Node. Put new rules there.
 - `apps-script/*.js` share one global scope and are joined by `scripts/build.js` with config first. A new engine file
   must be added to the `FILES` list in `scripts/build.js` (`npm test` fails if one is missing).
 - After changing code or config: `npm test` must pass, then `npm run build`. If tab columns or sample playbooks
@@ -26,7 +28,8 @@ A template for a Google Sheets + Apps Script email outreach engine. It is copied
 - Run `clasp push`, or change a live sheet, its Apps Script, Gmail settings or Drive files, without asking the owner
   first. Pushing replaces the whole project. Never delete or overwrite live data or templates without their OK.
 - Weaken a send safeguard to make something work: test mode default, held emails with leftover placeholders,
-  daily budget and warm-up, one test email per guessed company, the bounce breaker, replies stopping follow-ups.
+  daily budget and warm-up, one test email per guessed company, the bounce breaker, replies stopping follow-ups,
+  the Do Not Contact check before every send, the footer and length checks, skip dates.
 - Skip, delete or loosen a test to get green.
 
 ## Working style

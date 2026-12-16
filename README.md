@@ -48,7 +48,8 @@ These are the same steps the sheet shows its user (the text comes from `apps-scr
 
 1. **Outreach > 1. Set up or repair the sheet.** Google asks for permission. If it says "Google hasn't verified this
    app", click Advanced > Go to Outreach Engine. This is your own copy, running in your own account.
-2. **Settings tab:** fill in Your name, Goal and Subject line. The sending numbers have safe defaults.
+2. **Settings tab:** fill in Your name, Goal, Subject line and **Footer** (your company name, mailing address and an
+   opt-out line). Emails are held until the footer has them. The sending numbers have safe defaults.
 3. **Outreach > 2. Load a playbook**, then edit the Email Blocks and Segments tabs. Replace every `[bracketed]` part
    with your own words. Emails with brackets left are held, never sent.
 4. **Choose your AI** in Settings > AI provider: Gemini (free key from aistudio.google.com), OpenAI or Anthropic
@@ -66,6 +67,11 @@ These are the same steps the sheet shows its user (the text comes from `apps-scr
 Add contacts any time. Held contacts each say why. Replies stop follow-ups automatically. The Dashboard tab shows
 today's sends, what is due and when the list will finish.
 
+**Do Not Contact.** Anyone who replies asking to stop ("unsubscribe", "remove me", "stop emailing me") is marked
+Unsubscribed and added to the **Do Not Contact** tab, and is never emailed again. You can add rows yourself: an
+address (`jo@acme.com`), a whole domain (`@acme.com`), or a company name with no address. The list is checked
+before every first email and every follow-up.
+
 ### How it protects the inbox
 
 - Small batches across the send window, weekdays only, with a warm-up for new mailboxes.
@@ -73,6 +79,19 @@ today's sends, what is due and when the list will finish.
 - Guessed addresses: one test email per company first. On a bounce it tries the next pattern and parks the company
   after 3.
 - Pauses first emails if too many known addresses bounce in a day.
+- Holds any email that is over the word limit, has too many links, contains HTML tags, or has no footer with an
+  opt-out line and mailing address (limits are in Settings: Max words per email, Max links per email, Require footer).
+- Never sends on the dates in **Settings > Skip dates** (holidays, closures: `2026-12-25, 2027-07-01..2027-07-05`).
+- An out-of-office reply that says when the person is back ("back on January 4", "until 2027-01-04") moves the
+  follow-up to that day. Without a date it waits 3 business days. Numeric dates like 4/1/2027 are ignored because
+  day and month order is ambiguous.
+
+## Upgrading a sheet that already runs an older version
+
+Version 1.1.0 added the Do Not Contact tab, the Footer, the email limits and Skip dates. In the live sheet: paste the
+new `dist/Code.gs`, reload, then run **Outreach > 1. Set up or repair the sheet** once. That adds the new tab and
+the new Settings rows without touching your contacts or playbook. **Require footer** defaults to Yes, so until you
+fill in the Footer setting every email shows "Footer is empty" in Why held. Set it to No only if you have a reason to.
 
 ## Changing a client's setup later
 
